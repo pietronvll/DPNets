@@ -40,7 +40,7 @@ class TimeLaggedDataset(data.Dataset):
         if scale:
             data = sklearn.preprocessing.robust_scale(data)
         self._time_lagged_data = time_lagged_rearrange(data, max_lag)        
-        self._data_len = self._time_lagged_data.shape[1]
+        self._data_len = self._time_lagged_data.shape[0]
 
     def __getitem__(self, index):
         return self._time_lagged_data[index]
