@@ -29,7 +29,7 @@ def time_lagged_covariance(time_lagged_data: jnp.ndarray, feature_map: NamedTupl
     """
     featurized_data = feature_map.apply(params=params, x=time_lagged_data)
     inv_dim = (featurized_data.shape[0])**-1
-    return inv_dim*einsum(featurized_data[:, 0, :], featurized_data, 'pts feats, pts lags feats_lagged -> lags feats feats_lagged')
+    return einsum(featurized_data[:, 0, :], featurized_data, 'pts feats, pts lags feats_lagged -> lags feats feats_lagged')
 
 def randomized_reduced_rank_fit(
         covariances: Tuple,
