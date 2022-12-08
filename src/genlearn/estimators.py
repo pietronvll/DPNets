@@ -28,7 +28,8 @@ def time_lagged_covariance(time_lagged_data: jnp.ndarray, feature_map: NamedTupl
         jnp.ndarray: array of shape [num_lagtimes, num_in_features, num_out_features] storing time-lagged covariance matrices.
     """
     featurized_data = feature_map.apply(params=params, x=time_lagged_data)
-    inv_dim = (featurized_data.shape[0])**-1
+    sqrt_inv_dim = (featurized_data.shape[0])**-0.5
+    featurized_data = sqrt_inv_dim*featurized_data
     return einsum(featurized_data[:, 0, :], featurized_data, 'pts feats, pts lags feats_lagged -> lags feats feats_lagged')
 
 def randomized_reduced_rank_fit(
