@@ -26,6 +26,7 @@ def time_lagged_rearrange(data: np.ndarray, max_lag: int) -> jnp.ndarray:
     Returns:
         np.ndarray: A rearranged dataset of shape [num_pts, max_lag + 1, num_features]. If we let x_i(0) := [i, 0, ...] one has x_i(t) := [i, t, ...]
     """
+    assert max_lag <= data.shape[0], f"max_lag = {max_lag}, but the maximum possible lag for this trajectory is {data.shape[0]}"
     max_idx = data.shape[0] - 1
     N = max_idx//max_lag
     base_ids = np.arange(N, dtype=int)*max_lag
