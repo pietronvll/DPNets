@@ -32,7 +32,8 @@ def time_lagged_rearrange(data: np.ndarray, max_lag: int) -> jnp.ndarray:
     base_ids = np.arange(N, dtype=int)*max_lag
     rearranged_data = np.zeros((max_lag + 1, base_ids.shape[0], data.shape[1]), dtype=data.dtype)
     for i in range(max_lag + 1):
-        rearranged_data[i,...] = data[base_ids + i]
+        ids = base_ids + i
+        rearranged_data[i] = data[ids]
     return einops.rearrange(rearranged_data, "lags points feats -> points lags feats")
 
 class TimeLaggedDataset(data.Dataset):
