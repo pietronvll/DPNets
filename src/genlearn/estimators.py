@@ -7,18 +7,16 @@ from numbers import Number
 import jax.scipy
 import jax.numpy as jnp
 from jax.lax import conv
-import haiku as hk
 
 #MISC
 from einops import einsum, rearrange
-from .misc import ln_series_coefficients
 
 class LinalgDecomposition(NamedTuple):
     vals: jnp.ndarray
     vecs: jnp.ndarray
 
 def log_conv(X: jnp.array, order: int) -> jnp.array:
-    series_coeffs = jnp.insert(jnp.arange(1, order + 1, dtype=jnp.float32)**-1, 0, 0)
+    series_coeffs = jnp.insert(jnp.arange(1, order + 1, dtype=X.dtype)**-1, 0, 0)
     lhs = rearrange(X, "pts feats -> feats 1 pts")
     rhs = rearrange(series_coeffs, "coeffs -> 1 1 coeffs")
     res = conv(lhs, rhs, [1], 'VALID')
@@ -84,7 +82,7 @@ def reduced_rank_fit(
     Q = Q[:, sort_perm][:,:rank]  
     return LinalgDecomposition(svals_sq, Q)
 
-def ridge_fit(
+def ridge_eig(
         covariances: Tuple,
         reg: Number,
     ) -> LinalgDecomposition:
