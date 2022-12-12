@@ -20,13 +20,6 @@
 \usepackage{thmtools}
 \usepackage{mathtools}
 
-\usepackage[textwidth=2.0cm, textsize=tiny]{todonotes}
-\newcommand{\massi}[2][]{\todo[color=orange!20,#1]{{\bf MP:} #2}}
-\newcommand{\vladi}[2][]{\todo[color=red!20,#1]{{\bf VK:} #2}}
-\newcommand{\pietro}[2][]{\todo[color=blue!20,#1]{{\bf PN:} #2}}
-\newcommand{\karim}[2][]{\todo[color=green!20,#1]{{\bf KL:} #2}}
-
-
 %%% CUSTOM NOTATION
 \newtheorem{example}{Example} 
 \newtheorem{theorem}{Theorem}
@@ -63,6 +56,8 @@
 \providecommand{\SVDr}[1]{[\![#1]\!]_r}
 \providecommand{\abs}[1]{\lvert#1\rvert}
 \newcommand{\scalarp}[1]{{\langle #1\rangle}}
+\newcommand{\X}{\mathcal X}
+\newcommand{\Id}{{\rm Id}}
 \newcommand{\R}{\mathbb R}
 \newcommand{\C}{\mathbb C}
 \newcommand{\N}{\mathbb N}
@@ -70,15 +65,29 @@
 \newcommand{\EE}{\ensuremath{\mathbb E}}
 \newcommand{\PP}{\ensuremath{\mathbb P}}
 \newcommand{\VV}{\ensuremath{\mathbb V}}
+\newcommand{\op}[1]{\bm{\mathsf{ #1}}}
 
 \title{Logbook - learning the generators of stochastic processes}
 \author{Pietro Novelli}
 
 \begin{document}
 \maketitle
-
-\paragraph*{Dec 9 - 2022}
-
+\paragraph*{Dec 12 - 2022}
+Let $\op{T}_{dt} := e^{dt \op{L}}$ be the Transfer operator for lag time $dt$. One has $\op{T}_{dt}^{n} = \op{T}_{n dt} = e^{ndt \op{L}}$. We aim to learn $\op{L}$. Some questions:
+\begin{enumerate}
+    \item Is it $\op{L}$ well defined?
+    \item Within our assumptions $\op{T}:L^{2}(\X, \pi) \to L^{2}(\X, \pi)$. What about $\op{L}$?
+    \item Is $\op{L}$ at least bounded?
+    \item Let $\op{L}_{K} := \sum_{k = 1}^{K} \alpha_{k}\op{T}_{dt}^{k}$ be an approximation to $\op{L}$ obtained by truncating the Mercator series up to order $K$. Any bound on $\norm{\op{L} - \op{L}_{K}}_{{\rm op}}$?
+\end{enumerate}
+Aside from this theoretical questions, a couple of technical details to be implemented today:
+\begin{itemize}
+    \item We define $\op{Y}_{K} := \sum_{k=1}^{K} k^{-1}\op{T}_{dt}^{K} $, with $ \op{Y} :=  \lim_{K \to \infty} \op{Y}_{K}  = `` - \log (\Id - \op{T}_{dt}) "$. This has the advantage that the series coefficients are all positive, and no numerical cancellation need to occur. Moreover, $\lambda_{i}(\op{L}) = (dt)^{-1} \log (1 - e^{-\lambda_{i}(\op{Y})})$, which can be implemented in a numerically stable way.
+    \item A better data-input pipeline. Given a dataset $\{x_{i} \colon i \in [T]\} \subset \X$, use convolutions to fastly compute \begin{equation*}
+        v_{m} := \sum_{k= 1}^{K} \alpha_{k}\phi(x_{m + k})
+    \end{equation*}
+    for all $m < T - K + 1$.
+\end{itemize}
 
 \bibliographystyle{alpha}
 \bibliography{bibliography}

@@ -6,31 +6,32 @@ from numbers import Number
 #JAX
 import jax.scipy
 import jax.numpy as jnp
+from jax.lax import conv
 import haiku as hk
 
 #MISC
-from einops import einsum
+from einops import einsum, rearrange
 from .misc import ln_series_coefficients
 
 class LinalgDecomposition(NamedTuple):
     vals: jnp.ndarray
     vecs: jnp.ndarray
 
-def time_lagged_covariance(time_lagged_data: jnp.ndarray, feature_map: NamedTuple, params: hk.Params) -> jnp.ndarray:
-    """Generate time-lagged covariances
+def log_conv(X: jnp.array, order: int) -> jnp.array:
+    series_coeffs = jnp.insert(jnp.arange(1, order + 1, dtype=jnp.float32)**-1, 0, 0)
+    lhs = rearrange(X, "pts feats -> feats 1 pts")
+    rhs = rearrange(series_coeffs, "coeffs -> 1 1 coeffs")
+    res = conv(lhs, rhs, [1], 'VALID')
+    return rearrange(res, "feats 1 pts -> pts feats")
 
-    Args:
-        time_lagged_data (jnp.ndarray): array of shape [batch_size, num_lagtimes, num_in_features]
-        feature_map(NamedTuple): the result of haiku.transform over an haiku model
-        params (hk.Params): haiku params to be injected into the feature map
-        
-    Returns:
-        jnp.ndarray: array of shape [num_lagtimes, num_in_features, num_out_features] storing time-lagged covariance matrices.
-    """
-    featurized_data = feature_map.apply(params=params, x=time_lagged_data)
-    sqrt_inv_dim = (featurized_data.shape[0])**-0.5
-    featurized_data = sqrt_inv_dim*featurized_data
-    return einsum(featurized_data[:, 0, :], featurized_data, 'pts feats, pts lags feats_lagged -> lags feats feats_lagged')
+def covariances(X: jnp.array, order: int) -> jnp.array:
+    _log_conv_sum = log_conv(X, order)
+    num_pts = _log_conv_sum.shape[0]
+    nrm = jnp.sqrt(num_pts)**-1
+    input_data = X[:num_pts]
+    input_cov = einsum(nrm*input_data, nrm*input_data, "pts feats_in, pts feats_out -> feats_in feats_out")
+    cross_cov = einsum(nrm*input_data, nrm*_log_conv_sum, "pts feats_in, pts feats_out -> feats_in feats_out")
+    return (input_cov, cross_cov)    
 
 def randomized_reduced_rank_fit(
         covariances: Tuple,
@@ -83,15 +84,16 @@ def reduced_rank_fit(
     Q = Q[:, sort_perm][:,:rank]  
     return LinalgDecomposition(svals_sq, Q)
 
-def covariances(
-    time_lagged_data: jnp.ndarray, 
-    feature_map: NamedTuple, 
-    params: hk.Params) -> Tuple[jnp.array, jnp.array]:
-    cov_data = time_lagged_covariance(time_lagged_data, feature_map, params) #[num_lagtimes, num_in_features, num_out_features]
-    input_cov = cov_data[0]
-    series_coeffs = ln_series_coefficients(cov_data.shape[0] - 1)
-    cross_cov = einsum(cov_data, series_coeffs, "i feats feats_lagged, i -> feats feats_lagged")
-    return (input_cov, cross_cov)
+def ridge_fit(
+        covariances: Tuple,
+        reg: Number,
+    ) -> LinalgDecomposition:
+    input_cov, cross_cov = covariances
+    input_cov = input_cov + reg*jnp.eye(input_cov.shape[0], dtype=input_cov.dtype)
+
+    _inv_cov_crosscov = jax.scipy.linalg.solve(input_cov, cross_cov, assume_a='pos') #C_reg^{-1}@T
+    vals, Q = jnp.linalg.eig(_inv_cov_crosscov)
+    return LinalgDecomposition(vals, Q)
 
 def eig(fitted_reducedrank: LinalgDecomposition, cross_cov: jnp.array) -> LinalgDecomposition:
     U = fitted_reducedrank.vecs
