@@ -15,15 +15,26 @@ class LinalgDecomposition(NamedTuple):
     vals: jnp.ndarray
     vecs: jnp.ndarray
 
-def log_conv(X: jnp.array, order: int) -> jnp.array:
-    series_coeffs = jnp.insert(jnp.arange(1, order + 1, dtype=X.dtype)**-1, 0, 0)
+def poly_newton_method(y: jnp.array, poly_coefs: jnp.array, tol:float = 1e-8) -> jnp.array:
+    x = jnp.ones_like(y)
+    poly_der = jnp.polyder(poly_coefs)
+    _y = jnp.polyval(poly_coefs, x)
+    error = jnp.linalg.norm(y - _y)
+    while error > tol:
+        x =  x - jnp.polyval(poly_coefs, x)/jnp.polyval(poly_der, x)
+        _y = jnp.polyval(poly_coefs, x)
+        error = jnp.linalg.norm(y - _y)
+        print(error)
+    return x
+
+def log_conv(X: jnp.array, series_coeffs: jnp.array) -> jnp.array:
     lhs = rearrange(X, "pts feats -> feats 1 pts")
     rhs = rearrange(series_coeffs, "coeffs -> 1 1 coeffs")
     res = conv(lhs, rhs, [1], 'VALID')
     return rearrange(res, "feats 1 pts -> pts feats")
 
-def covariances(X: jnp.array, order: int) -> jnp.array:
-    _log_conv_sum = log_conv(X, order)
+def covariances(X: jnp.array, series_coeffs: jnp.array) -> jnp.array:
+    _log_conv_sum = log_conv(X, series_coeffs)
     num_pts = _log_conv_sum.shape[0]
     nrm = jnp.sqrt(num_pts)**-1
     input_data = X[:num_pts]

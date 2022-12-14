@@ -111,7 +111,11 @@ Having implemented these, results are showed in Fig.~\ref{fig:12_12_22}, eigenva
     \item The concept of {\em series reversion}: let $\op{Y}_{K} \in \Q[\op{T}_{dt}]$ be an element of the polynomial ring with simbol $\op{T}_{dt}$. Now, find a {\em reverse} polynomial $\op{T}_{dt} \in \Q[\op{Z}]$ with symbol $\op{Z}$ such that $\op{Y}_{K}\circ \op{T}_{dt} \in \Q[\op{Z}] = \op{Z}$. In this way, $\lambda_{i}(\op{Y}_{K}) = \lambda_{i}(\op{Z})$, and knowing the coefficients of $\op{T}_{dt}$ we can compute $\lambda_{i}(\op{T}_{dt})$ from $\lambda_{i}(\op{Z})$ and hence of $\op{L}$. 
 \end{enumerate}
 \paragraph*{Dec 14 - 2022}
-Today's task is to implement series reversion. 
+Today's task is to implement series reversion. An interesting question is how to tune the order of the trunation $K$ and the order of the {\em reversed} truncation $J$ based on the eigenvalues of $\op{Z}$.
+
+After some thoughts, series reversion is overkill. Assuming that the truncated series is single valued in the domain (it should) a simple Newton-Rapson iteration should suffice to recover the inverse. Trying to implement that.
+
+
 \bibliographystyle{alpha}
 \bibliography{bibliography}
 
