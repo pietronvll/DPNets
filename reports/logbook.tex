@@ -59,6 +59,7 @@
 \newcommand{\X}{\mathcal X}
 \newcommand{\Id}{{\rm Id}}
 \newcommand{\R}{\mathbb R}
+\newcommand{\Q}{\mathbb Q}
 \newcommand{\C}{\mathbb C}
 \newcommand{\N}{\mathbb N}
 \newcommand{\Z}{\mathbb Z}
@@ -102,6 +103,15 @@ Having implemented these, results are showed in Fig.~\ref{fig:12_12_22}, eigenva
     \item I am not accounting for the truncation error, which might propagate badly through the $\log (1 - e^{-(\cdot)})$ transformation. Can I add a correction term?
     \item Idea: can I use the Mercator series centered at $0$ instead? \red{\textbf{Tested}: bad idea, coefficients explode and the expansion is numerically unstable.}
 \end{enumerate} 
+\paragraph*{Dec 13 - 2022} Discussed experiments with Massi, Vladi and Ric. Some afterthoughts:
+\begin{enumerate}
+    \item As noticed yesterday, $(dt)^{-1} \log (1 - e^{-\lambda_{i}(\op{Y}_{K})}) \to \lambda_{i}(\op{L})$ for $K \to \infty$, {\em but} to make sufficiently small the error  $|(dt)^{-1} \log (1 - e^{-\lambda_{i}(\op{Y}_{K})}) - \lambda_{i}(\op{L})|$ it might be needed a large value of $K$.
+    \item A possible solution is to recover $\lambda_{i}(\op{L})$ by directly inverting the function $\lambda_{i}(\op{Y}_{K}) := \sum_{k=1}^{K} k^{-1}e^{k dt \lambda_{i}(\op{L})}$. This is essentially a polynomial root. 
+    \item Another idea. Use the properties of the Formal Power Series to inspect the compositional inverse of $\op{Y}_{K}$.
+    \item The concept of {\em series reversion}: let $\op{Y}_{K} \in \Q[\op{T}_{dt}]$ be an element of the polynomial ring with simbol $\op{T}_{dt}$. Now, find a {\em reverse} polynomial $\op{T}_{dt} \in \Q[\op{Z}]$ with symbol $\op{Z}$ such that $\op{Y}_{K}\circ \op{T}_{dt} \in \Q[\op{Z}] = \op{Z}$. In this way, $\lambda_{i}(\op{Y}_{K}) = \lambda_{i}(\op{Z})$, and knowing the coefficients of $\op{T}_{dt}$ we can compute $\lambda_{i}(\op{T}_{dt})$ from $\lambda_{i}(\op{Z})$ and hence of $\op{L}$. 
+\end{enumerate}
+\paragraph*{Dec 14 - 2022}
+Today's task is to implement series reversion. 
 \bibliographystyle{alpha}
 \bibliography{bibliography}
 

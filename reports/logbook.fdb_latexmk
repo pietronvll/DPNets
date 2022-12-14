@@ -1,15 +1,15 @@
 # Fdb version 3
-["bibtex logbook"] 1670851142 "logbook.aux" "logbook.bbl" "logbook" 1670851490
+["bibtex logbook"] 1671018337 "logbook.aux" "logbook.bbl" "logbook" 1671018547
   "/usr/share/texlive/texmf-dist/bibtex/bst/base/alpha.bst" 1292289607 23907 a5f93555796fb564b924339521f10a7c ""
   "bibliography.bib" 1670592262 0 d41d8cd98f00b204e9800998ecf8427e ""
-  "logbook.aux" 1670851489 1303 95dbe07cf0e8a414862acd239c37e875 "pdflatex"
+  "logbook.aux" 1671018547 1303 95dbe07cf0e8a414862acd239c37e875 "pdflatex"
   (generated)
-  "logbook.blg"
   "logbook.bbl"
-["pdflatex"] 1670851489 "/home/novelli/genlearn/reports/logbook.tex" "/home/novelli/genlearn/reports/logbook.pdf" "logbook" 1670851490
+  "logbook.blg"
+["pdflatex"] 1671018547 "/home/novelli/genlearn/reports/logbook.tex" "/home/novelli/genlearn/reports/logbook.pdf" "logbook" 1671018547
   "/etc/texmf/web2c/texmf.cnf" 1637186810 475 c0e671620eb5563b2130f56340a5fde8 ""
-  "/home/novelli/genlearn/reports/logbook.aux" 1670851489 1303 95dbe07cf0e8a414862acd239c37e875 ""
-  "/home/novelli/genlearn/reports/logbook.tex" 1670851489 5495 a0bce9c79565291f41ba03268bd69ab0 ""
+  "/home/novelli/genlearn/reports/logbook.aux" 1671018547 1303 95dbe07cf0e8a414862acd239c37e875 ""
+  "/home/novelli/genlearn/reports/logbook.tex" 1671018546 6868 0547e05f1ed265051e7478ea34ae7196 ""
   "/usr/share/texlive/texmf-dist/fonts/enc/dvips/base/8r.enc" 1165713224 4850 80dc9bab7f31fb78a000ccfed0e27cab ""
   "/usr/share/texlive/texmf-dist/fonts/map/fontname/texfonts.map" 1577235249 3524 cb3e574dea2d1052e39280babc910dc8 ""
   "/usr/share/texlive/texmf-dist/fonts/tfm/adobe/times/ptmb8r.tfm" 1136768653 4524 6bce29db5bc272ba5f332261583fee9c ""
@@ -65,6 +65,7 @@
   "/usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmssbx10.pfb" 1248133631 28902 2f5c04fd2884d1878057baa5aad22765 ""
   "/usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb" 1248133631 32569 5e5ddc8df908dea60932f3c484a54c0d ""
   "/usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy7.pfb" 1248133631 32716 08e384dc442464e7285e891af9f45947 ""
+  "/usr/share/texlive/texmf-dist/fonts/type1/public/amsfonts/symbols/msbm10.pfb" 1248133631 34694 ad62b13721ee8eda1dcc8993c8bd7041 ""
   "/usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmb8a.pfb" 1136849748 44729 811d6c62865936705a31c797a1d5dada ""
   "/usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmr8a.pfb" 1136849748 46026 6dab18b61c907687b520c72847215a68 ""
   "/usr/share/texlive/texmf-dist/fonts/type1/urw/times/utmri8a.pfb" 1136849748 45458 a3faba884469519614ca56ba5f6b1de1 ""
@@ -166,14 +167,14 @@
   "/var/lib/texmf/fonts/map/pdftex/updmap/pdftex.map" 1670593740 4770781 1ed1abab22da9c3e2cc82e4db562318b ""
   "/var/lib/texmf/web2c/pdftex/pdflatex.fmt" 1670593763 8273067 275dc76da7b2403fc6d67f2733cef1bc ""
   "figures/12_12_22_results.pdf" 1670847492 243724 3be69abfa49bad5bd97be4c34a60607f ""
-  "logbook.aux" 1670851489 1303 95dbe07cf0e8a414862acd239c37e875 "pdflatex"
-  "logbook.bbl" 1670851142 49 0eba253fc001332e731e8aba3f23127b "bibtex logbook"
-  "logbook.out" 1670851489 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
-  "logbook.tex" 1670851489 5495 a0bce9c79565291f41ba03268bd69ab0 ""
+  "logbook.aux" 1671018547 1303 95dbe07cf0e8a414862acd239c37e875 "pdflatex"
+  "logbook.bbl" 1671018337 49 0eba253fc001332e731e8aba3f23127b "bibtex logbook"
+  "logbook.out" 1671018547 0 d41d8cd98f00b204e9800998ecf8427e "pdflatex"
+  "logbook.tex" 1671018546 6868 0547e05f1ed265051e7478ea34ae7196 ""
   (generated)
-  "logbook.aux"
   "logbook.pdf"
-  "/home/novelli/genlearn/reports/logbook.log"
   "/home/novelli/genlearn/reports/logbook.pdf"
-  "logbook.out"
+  "/home/novelli/genlearn/reports/logbook.log"
+  "logbook.aux"
   "logbook.log"
+  "logbook.out"
