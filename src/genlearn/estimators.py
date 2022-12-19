@@ -87,10 +87,12 @@ def reduced_rank_fit(
     svals_sq, Q = jnp.linalg.eig(_inv_cov_crosscov@(cross_cov.T))
 
     #Ordering and truncating
-    sort_perm = jnp.flip(jnp.argsort(svals_sq))
-    svals_sq = svals_sq[sort_perm][:rank]
+    sort_perm = jnp.flip(jnp.argsort(svals_sq.real))
+    svals_sq = (svals_sq[sort_perm][:rank]).real
+    #Eigenvector normalization:    
     Q = Q[:, sort_perm][:,:rank]  
-    return LinalgDecomposition(svals_sq, Q)
+    evecs_norm = jnp.sqrt(jnp.sum((Q.conj())*(input_cov@Q), axis = 0))
+    return LinalgDecomposition(svals_sq, Q@jnp.diag(evecs_norm**-1))
 
 def ridge_eig(
         covariances: Tuple,

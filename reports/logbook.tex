@@ -115,6 +115,19 @@ Today's task is to implement series reversion. An interesting question is how to
 
 After some thoughts, series reversion is overkill. Assuming that the truncated series is single valued in the domain (it should) a simple Newton-Rapson iteration should suffice to recover the inverse. Trying to implement that.
 \paragraph*{Dec 15 - 2022}
+Implemented numerical inversion for the eigenvalues
+\paragraph*{Dec 19 - 2022}
+Few comments on the current state of the experiments:
+\begin{enumerate}
+    \item The numerial experiments on the OU-process are probably not a good benchmark setting.
+    \begin{enumerate}[label*=\arabic*.]
+        \item The linear kernel assumption is too restrictive, as the eigenvalues of the true generator is {\em far} more rich. See for example \cite[Theorem 4.2]{Pavliotis2014}.
+        \item The timescales are all quite similar, so that the multi-scale approach might fail in this case. In this respect is much better the Brownian dynamics for a nonlinear potential which I have implemented for the eigenvalue estimation paper.
+    \end{enumerate}
+
+    \item The reduced rank estimators are fucked up. Fix them.
+    \item The folder structure is getting out of control. Fix it.
+\end{enumerate}
 
 
 \bibliographystyle{alpha}
