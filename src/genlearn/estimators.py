@@ -15,30 +15,19 @@ class LinalgDecomposition(NamedTuple):
     vals: jnp.ndarray
     vecs: jnp.ndarray
 
-def poly_newton_method(y: jnp.array, poly_coefs: jnp.array, tol:float = 1e-8) -> jnp.array:
-    x = jnp.ones_like(y)
-    poly_der = jnp.polyder(poly_coefs)
-    _y = jnp.polyval(poly_coefs, x)
-    error = jnp.linalg.norm(y - _y)
-    while error > tol:
-        x =  x - jnp.polyval(poly_coefs, x)/jnp.polyval(poly_der, x)
-        _y = jnp.polyval(poly_coefs, x)
-        error = jnp.linalg.norm(y - _y)
-    return x
-
-def log_conv(X: jnp.array, weights: jnp.array) -> jnp.array:
+def convolve_trajectory(X: jnp.array, weights: jnp.array) -> jnp.array:
     lhs = rearrange(X, "pts feats -> feats 1 pts")
     rhs = rearrange(weights, "weights -> 1 1 weights")
     res = conv(lhs, rhs, [1], 'VALID')
     return rearrange(res, "feats 1 pts -> pts feats")
 
-def covariances(X: jnp.array, weights: jnp.array) -> jnp.array:
-    _log_conv_sum = log_conv(X, weights)
-    num_pts = _log_conv_sum.shape[0]
+def covariances(X: jnp.array, weights: jnp.array) -> Tuple:
+    _weighted_data = convolve_trajectory(X, weights)
+    num_pts = _weighted_data.shape[0]
     nrm = jnp.sqrt(num_pts)**-1
     input_data = X[:num_pts]
     input_cov = einsum(nrm*input_data, nrm*input_data, "pts feats_in, pts feats_out -> feats_in feats_out")
-    cross_cov = einsum(nrm*input_data, nrm*_log_conv_sum, "pts feats_in, pts feats_out -> feats_in feats_out")
+    cross_cov = einsum(nrm*input_data, nrm*_weighted_data, "pts feats_in, pts feats_out -> feats_in feats_out")
     return (input_cov, cross_cov)    
 
 def randomized_reduced_rank_fit(
