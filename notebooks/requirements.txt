@@ -1,0 +1,12 @@
+auto_mix_prep==0.2.0
+diffrax==0.2.2
+einops==0.6.0
+dm-haiku==0.0.9
+jax==0.4.1
+matplotlib==3.6.2
+numpy==1.24.1
+scienceplots==2.0.1
+scipy==1.9.3
+sympy==1.11.1
+torch==1.13.1
+tqdm==4.64.1
