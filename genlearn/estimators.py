@@ -1,10 +1,12 @@
 ##Imports
-
+#Scientific libs
+import numpy as np
 #JAX
 import jax.scipy
 import jax.numpy as jnp
-from jax.lax import conv
-from jaxtyping import Array, Float
+from jax.lax import conv, top_k
+from jaxtyping import Float
+
 
 #MISC
 from einops import einsum, rearrange
@@ -12,7 +14,33 @@ from einops import einsum, rearrange
 from genlearn.typing import LinalgDecomposition
 from genlearn.linalg import batch_spd_norm
 
+def reduced_rank_regression(
+    input_covariance: Float[np.ndarray, "n n"],
+    cross_covariance: Float[np.ndarray, "n n"], #C_{XY}
+    tikhonov_reg: float,
+    rank: int
+    ) -> Float[np.ndarray, "n r"]:
 
+    reg_input_covariance = input_covariance + tikhonov_reg*jnp.eye(input_covariance.shape[0], dtype=input_covariance.dtype)
+
+    #A trick to avoid generalized eigenvalue problem (not yet implemented)
+    Lambda, Q = jnp.linalg.eigh(reg_input_covariance)
+    sqrt_Lambda = jnp.diag(jnp.sqrt(Lambda))
+    _A = ((cross_covariance.T)@Q)@sqrt_Lambda
+    values, _tmp_vecs = jnp.linalg.eigh((_A.T)@_A)
+    vectors = Q@(sqrt_Lambda@_tmp_vecs)
+    vector_norms = batch_spd_norm(vectors, reg_input_covariance)
+    vectors = vectors*(vector_norms**-1)
+    _, idxs = top_k(values, rank)
+    return vectors.at[idxs]
+
+
+
+
+    L = jnp.linalg.cholesky(B)
+    L_inv = jnp.linalg.inv(L)
+    A_redo = L_inv.dot(A).dot(L_inv.T)
+    return jnp.linalg.eigh( A_redo )
 
 
 

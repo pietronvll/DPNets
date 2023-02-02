@@ -131,9 +131,27 @@ Few comments on the current state of the experiments:
 \paragraph*{Dec 29 - 2022}
 Played some more with the OU process, but nothing interesting came out. 
 \paragraph*{Feb 2 - 2023}
+\paragraph*{Reduced Rank Regression (Primal)}
+The reduced rank estimator in the primal formulation is $G_{\gamma} := C_{\gamma}^{-1/2} \SVDr{C_{\gamma}^{-1/2}C_{XY}}$. We now let $B:= C_{\gamma}^{-1/2}C_{XY} = \tilde{U}\Sigma \tilde{V}^{\top}$, and 
+\begin{equation*}
+    BB^{\top} = C_{\gamma}^{-1/2}C_{XY}C_{YX}C_{\gamma}^{-1/2} = \tilde{U}\Sigma^{2} \tilde{U}^{\top}.
+\end{equation*}
+Now, we let $U := C_{\gamma}^{-1/2}\tilde{U}$, so that the eigenvalue equation above is equivalent to:
+\begin{equation*}
+    C_{XY}C_{YX}u_{i} = \sigma_{i}^{2}C_{\gamma}u_{i},
+\end{equation*}
+where $u_{i}$ is the $i$-th column of $U$. Since $\tilde{u}_{i}^{\top}\tilde{u}_{j} = \delta_{ij}$, \textbf{it follows that the columns of} $U$ \textbf{should be normalized as} $u_{i}^{\top}C_{\gamma}u_{j} = \delta_{ij}$. Finally, the following set of equalities $\tilde{V}^{\top} = \Sigma^{-1}\tilde{U}^{\top}B = \Sigma^{-1}U^{\top}C_{\gamma}^{1/2}B = \Sigma^{-1}U^{\top}C_{XY}$ yields immediately:
+\begin{equation*}
+    G_{\gamma} = UU^{\top}C_{XY}.
+\end{equation*}
+\paragraph*{Spectral regularization (Primal)} Let $C_{X} = \tilde{U}\Lambda \tilde{U}^{\top}$ be the eigenvalue decomposition of $C_{X}$ and  $q:(0 , \|C_{X}\|] \to \R$ any spectral regularization scheme as defined in~\cite[Chapter 3]{Rosasco2005}. By defining $U := \tilde{U}\sqrt{q(\Lambda)}$, one has 
+\begin{equation*}
+    G_{q} = UU^{\top}C_{XY}.
+\end{equation*}
 
 
-\bibliographystyle{alpha}
+
+\bibliographystyle{apalike}
 \bibliography{bibliography}
 
 \end{document}
