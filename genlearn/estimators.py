@@ -1,19 +1,20 @@
 ##Imports
-#Standard Library
-from typing import NamedTuple, Tuple
-from numbers import Number
 
 #JAX
 import jax.scipy
 import jax.numpy as jnp
 from jax.lax import conv
+from jaxtyping import Array, Float
 
 #MISC
 from einops import einsum, rearrange
 
-class LinalgDecomposition(NamedTuple):
-    vals: jnp.ndarray
-    vecs: jnp.ndarray
+from genlearn.typing import LinalgDecomposition
+from genlearn.linalg import batch_spd_norm
+
+
+
+
 
 def convolve_trajectory(X: jnp.array, weights: jnp.array) -> jnp.array:
     lhs = rearrange(X, "pts feats -> feats 1 pts")
@@ -71,7 +72,7 @@ def reduced_rank_fit(
     ) -> LinalgDecomposition:
     input_cov, cross_cov = covariances
     input_cov += reg*jnp.eye(input_cov.shape[0], dtype=input_cov.dtype)
-
+    
     _inv_cov_crosscov = jax.scipy.linalg.solve(input_cov, cross_cov, assume_a='pos') #C_reg^{-1}@T
     svals_sq, Q = jnp.linalg.eig(_inv_cov_crosscov@(cross_cov.T))
 
