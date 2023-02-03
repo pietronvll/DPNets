@@ -7,4 +7,4 @@ class LinalgDecomposition(NamedTuple):
 
 class RealLinalgDecomposition(NamedTuple):
     values: Float[Array, "values"]
-    vectors: Complex[Array, "n vectors"]
+    vectors: Float[Array, "n vectors"]
