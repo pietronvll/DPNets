@@ -152,4 +152,3 @@ def preimage_predict(
     opt_results = jax.scipy.optimize.minimize(RKHS_L2norm, y0, "BFGS")
 
     return opt_results.x
-
