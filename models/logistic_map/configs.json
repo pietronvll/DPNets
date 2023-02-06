@@ -1,0 +1,7 @@
+{
+    "data_path": "/home/novelli/genlearn/test_datasets/noisy_logistic_map.hdf5",
+    "network": {
+        "name": "MLP",
+        "layer_widths": [64, 128, 128, 64, 64, 32]
+    }
+}
