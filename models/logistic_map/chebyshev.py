@@ -1,13 +1,11 @@
 from jaxtyping import Array, Float
 import jax.numpy as jnp
+import jax
 
+
+@jax.jit
 def eval_chebyt(x: float, order: int) -> float:
-    if order == 0:
-        return 1.0
-    elif order == 1:
-        return x
-    else:
-        return 2*x*eval_chebyt(x, order - 1) - eval_chebyt(x, order - 2)
+    return jnp.cos(order*jnp.arccos(x))
 
 def feature_map(x: Float[Array, "1"], max_order:int) -> Float[Array, "max_order"]:
     featurized_inputs = jnp.zeros((max_order,))

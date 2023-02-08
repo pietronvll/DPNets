@@ -1,6 +1,3 @@
-
-
-
 def convolve_trajectory(X: jnp.array, weights: jnp.array) -> jnp.array:
     lhs = rearrange(X, "pts feats -> feats 1 pts")
     rhs = rearrange(weights, "weights -> 1 1 weights")
