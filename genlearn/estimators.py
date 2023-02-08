@@ -46,7 +46,6 @@ def randomized_reduced_rank_regression(
     _crcov = cross_covariance@(cross_covariance.T)
     sketch = jax.random.normal(key, (reg_input_covariance.shape[0], rank + n_oversamples))
 
-    _inv_cov_crosscov = jax.scipy.linalg.solve(reg_input_covariance, cross_covariance, assume_a='pos') #C_reg^{-1}@T
     for _ in range(iterated_power):
         _tmp_sketch = jax.scipy.linalg.solve(reg_input_covariance, sketch, assume_a='pos')
         sketch = _crcov@_tmp_sketch

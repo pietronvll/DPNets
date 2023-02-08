@@ -1,0 +1,13 @@
+{
+    "model": {
+        "num_predictors": 5,
+        "num_responses": 2,
+        "correlation_parameter": [0.0, 0.5, 0.9],
+        "id": 1
+    },
+    "statistics": {
+        "num_independent_experiments": 100,
+        "num_training_samples": 100,
+        "num_test_samples": 100
+    }
+}
