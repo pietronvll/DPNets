@@ -3,7 +3,9 @@
         "num_predictors": 5,
         "num_responses": 2,
         "correlation_parameter": [0.0, 0.5, 0.9],
-        "id": 1
+        "id": 1,
+        "tikhonov_reg": 1e-2,
+        "rank":10
     },
     "statistics": {
         "num_independent_experiments": 100,

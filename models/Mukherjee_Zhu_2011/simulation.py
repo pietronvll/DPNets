@@ -60,6 +60,8 @@ if __name__ == "__main__":
     num_responses = configs.model.num_responses
     n = configs.statistics.num_training_samples
     inv_n = n**(-1.0)
+    tikhonov_reg = configs.model.tikhonov_reg
+    rank = configs.model.rank
     key = jax.random.PRNGKey(0)
     for rho in configs.model.correlation_parameter:
         input_covariance = make_input_covariance(num_predictors)
@@ -67,7 +69,12 @@ if __name__ == "__main__":
             key, _k = jax.random.split(key)
             coefficient_matrix = make_coefficient_matrix(num_predictors, num_responses, _k, configs.model.id)
             key, _k = jax.random.split(key)
-            ds = make_dataset(, coefficient_matrix, input_covariance, _k)
+            ds = make_dataset(n, coefficient_matrix, input_covariance, _k)
             
             E_input_cov = inv_n*((ds.X.T)@(ds.X))
             E_x_cov = inv_n*((ds.X.T)@(ds.Y))
+
+            R3_fit = reduced_rank_regression(E_input_cov, E_x_cov, tikhonov_reg)
+            
+            key, _k = jax.random.split(key)
+            R4_fit = randomized_reduced_rank_regression(E_input_cov, E_x_cov, tikhonov_reg, rank, _k)
