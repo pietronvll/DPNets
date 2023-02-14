@@ -101,7 +101,7 @@ def iterative_regression(
         writer = SummaryWriter()
     for k in range(num_iterations):
         estimator, opt_state, loss_value = step(estimator, opt_state, input_data, output_data)
-        if tensorboard and (k%100 == 0):
+        if tensorboard and (k%10 == 0):
             writer.add_scalar("Loss/training", np.asarray(loss_value), k)
             _estim = np.asarray(estimator)
             _vals = np.linalg.eigvals(_estim)
