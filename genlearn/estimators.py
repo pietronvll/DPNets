@@ -102,12 +102,12 @@ def iterative_regression(
     for k in range(num_iterations):
         estimator, opt_state, loss_value = step(estimator, opt_state, input_data, output_data)
         if tensorboard and (k%100 == 0):
-            writer.add_scalar("Loss/training", np.asarray(loss_value))
+            writer.add_scalar("Loss/training", np.asarray(loss_value), k)
             _estim = np.asarray(estimator)
             _vals = np.linalg.eigvals(_estim)
             _leading_vals = np.sort_complex(_vals)[::-1][:3]
-            writer.add_scalars("Eigenvalues/real_part", dict(zip(['1','2','3'], _leading_vals.real)))
-            writer.add_scalars("Eigenvalues/imaginary_part", dict(zip(['1','2','3'], _leading_vals.imag)))
+            writer.add_scalars("Eigenvalues/real_part", dict(zip(['1','2','3'], _leading_vals.real)), k)
+            writer.add_scalars("Eigenvalues/imaginary_part", dict(zip(['1','2','3'], _leading_vals.imag)), k)
     return estimator
 
 #Functions to add: training error, test error, reconstruction (naive and via pre-image)
