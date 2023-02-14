@@ -1,7 +1,8 @@
 ##Imports
-from typing import Optional, Callable
+from typing import Optional
 import functools
 #Scientific libs
+import numpy as np
 #JAX
 import jax.scipy
 import jax.scipy.optimize
@@ -10,6 +11,9 @@ import jax.lax
 import jax
 
 from jaxtyping import Float, Complex, Array
+
+import optax
+from torch.utils.tensorboard import SummaryWriter
 
 #MISC
 from einops import einsum 
@@ -70,6 +74,41 @@ def tikhonov_regression(
     Lambda, Q = jnp.linalg.eigh(reg_input_covariance)
     rsqrt_Lambda = jnp.diag(jax.lax.rsqrt(Lambda))
     return RealLinalgDecomposition(Lambda, Q@rsqrt_Lambda)
+
+def iterative_regression(
+    input_data:Float[Array, "n d"],
+    output_data:Float[Array, "n d"],
+    num_iterations:int, 
+    learning_rate:float=1.0, 
+    momentum:bool=None, 
+    nesterov:bool=False,
+    tensorboard:bool=False
+    ) -> Float[Array, "d d"]:
+    
+    d = input_data.shape[1]
+    estimator = jnp.zeros((d, d), dtype=input_data.dtype)
+
+    optimizer = optax.sgd(learning_rate, momentum=momentum, nesterov=nesterov)
+    opt_state = optimizer.init(estimator)
+
+    @jax.jit
+    def step(estimator, opt_state, input_batch, output_batch):
+        loss_value, grads = jax.value_and_grad(sq_error, argnums = 2)(input_batch, output_batch, estimator)
+        updates, opt_state = optimizer.update(grads, opt_state, estimator)
+        estimator = optax.apply_updates(estimator, updates)
+        return estimator, opt_state, loss_value
+    if tensorboard:
+        writer = SummaryWriter()
+    for k in range(num_iterations):
+        estimator, opt_state, loss_value = step(estimator, opt_state, input_data, output_data)
+        if tensorboard and (k%100 == 0):
+            writer.add_scalar("Loss/training", np.asarray(loss_value))
+            _estim = np.asarray(estimator)
+            _vals = np.linalg.eigvals(_estim)
+            _leading_vals = np.sort_complex(_vals)[::-1][:3]
+            writer.add_scalars("Eigenvalues/real_part", dict(zip(['1','2','3'], _leading_vals.real)))
+            writer.add_scalars("Eigenvalues/imaginary_part", dict(zip(['1','2','3'], _leading_vals.imag)))
+    return estimator
 
 #Functions to add: training error, test error, reconstruction (naive and via pre-image)
 def eig(

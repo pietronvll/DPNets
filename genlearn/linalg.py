@@ -21,3 +21,4 @@ def generalized_eigh(A: Float[Array, "n n"], B: Float[Array, "n n"]) -> RealLina
      values, _tmp_vecs = jnp.linalg.eigh(_A) 
      vectors = Q@(rsqrt_Lambda@_tmp_vecs)
      return RealLinalgDecomposition(values, vectors)
+
