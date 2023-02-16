@@ -1,48 +1,32 @@
 ## Imports
 #Standard Library
-from typing import NamedTuple, Callable, List
-from numbers import Number
-
+from typing import Callable, Any
+from jaxtyping import Array, Float
 #JAX
-import jax.scipy
+import jax.lax
 import jax.numpy as jnp
-import haiku as hk
-import optax
-
+import numpy as np
 #MISC
-from .estimators import reduced_rank_fit
 
-class TrainingState(NamedTuple):
-    params: hk.Params
-    avg_params: hk.Params
-    opt_state: optax.OptState
+from genlearn.estimators import reduced_rank_regression
 
-def VAMP_score(
-    time_lagged_data: jnp.ndarray, 
-    feature_map: NamedTuple, 
-    params: hk.Params, 
-    reg: Number,
-    rank: int,
+def RRR_VAMP_score(
+    input_covariance: Float[Array, 'd d'],
+    output_covariance: Float[Array, 'd d'],
+    tikhonov_reg: float = 1e-6,
     p: int = 2
-    ):
-    svals = reduced_rank_fit(time_lagged_data, feature_map, params, reg, rank).vals
+    ) -> Float:
+    """Modification of the VAMP score according to the Reduced Rank regression paradigm
+
+    Args:
+        input_covariance (Float[Array, &#39;d d&#39;])
+        output_covariance (Float[Array, &#39;d d&#39;])
+        tikhonov_reg (float, optional): Tikhonov regularization. Defaults to 1e-6.
+        p (int, optional): parameter. Defaults to 2.
+
+    Returns:
+        Float: VAMP score.
+    """
+    svals = reduced_rank_regression(input_covariance, output_covariance, tikhonov_reg).values
     svals_p = jax.lax.pow(svals, 0.5*p)
-    return -jnp.sum(svals_p)
-
-#Training utils
-def update(
-    state: TrainingState, 
-    data_batch: jnp.ndarray, 
-    feature_map: NamedTuple, 
-    optimiser: Callable,
-    reg: Number,
-    rank: int,
-    p: int = 2
-    ) -> TrainingState:
-    """Learning rule (stochastic gradient descent)."""
-    loss_and_grad_fn = jax.value_and_grad(VAMP_score)
-    loss, gradients = loss_and_grad_fn(data_batch, feature_map, state.params, reg, rank, p)
-    updates, opt_state = optimiser.update(gradients, state.opt_state)
-    params = optax.apply_updates(state.params, updates)
-    avg_params = optax.incremental_update(params, state.avg_params, step_size=0.001)
-    return TrainingState(params, avg_params, opt_state)
+    return jnp.sum(svals_p)

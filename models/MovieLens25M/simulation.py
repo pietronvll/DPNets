@@ -15,6 +15,7 @@ from genlearn.io import load_json
 class Errors(NamedTuple):
     train: Float[Array, '...']
     test: Float[Array, '...']
+    
 class Results(NamedTuple):
     configs: SimpleNamespace
     RRR: Errors
