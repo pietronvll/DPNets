@@ -13,7 +13,7 @@ import jax
 from jaxtyping import Float, Complex, Array
 
 import optax
-#from torch.utils.tensorboard import SummaryWriter
+from torch.utils.tensorboard import SummaryWriter
 
 #MISC
 from einops import einsum 
@@ -96,17 +96,17 @@ def iterative_regression(
         updates, opt_state = optimizer.update(grads, opt_state, estimator)
         estimator = optax.apply_updates(estimator, updates)
         return estimator, opt_state, loss_value
-    # if tensorboard:
-    #     writer = SummaryWriter()
+    if tensorboard:
+        writer = SummaryWriter()
     for k in range(num_iterations):
         estimator, opt_state, loss_value = step(estimator, opt_state, input_data, output_data)
-        # if tensorboard and (k%10 == 0):
-        #     writer.add_scalar("Loss/training", np.asarray(loss_value), k)
-        #     _estim = np.asarray(estimator)
-        #     _vals = np.linalg.eigvals(_estim)
-        #     _leading_vals = np.sort_complex(_vals)[::-1][:3]
-        #     writer.add_scalars("Eigenvalues/real_part", dict(zip(['1','2','3'], _leading_vals.real)), k)
-        #     writer.add_scalars("Eigenvalues/imaginary_part", dict(zip(['1','2','3'], _leading_vals.imag)), k)
+        if tensorboard and (k%10 == 0):
+            writer.add_scalar("Loss/training", np.asarray(loss_value), k)
+            _estim = np.asarray(estimator)
+            _vals = np.linalg.eigvals(_estim)
+            _leading_vals = np.sort_complex(_vals)[::-1][:3]
+            writer.add_scalars("Eigenvalues/real_part", dict(zip(['1','2','3'], _leading_vals.real)), k)
+            writer.add_scalars("Eigenvalues/imaginary_part", dict(zip(['1','2','3'], _leading_vals.imag)), k)
     return estimator
 
 #Functions to add: training error, test error, reconstruction (naive and via pre-image)
