@@ -9,8 +9,10 @@
         "tikhonov_reg": 1e-4
     },
     "training": {
-        "iterations": 1000,
-        "lagtime": 50,
+        "batch_dim":5000,
+        "log_every": 100,
+        "epochs": 20000,
+        "lagtime": 1,
         "test_lagtime": 10
     }
 }

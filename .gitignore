@@ -383,6 +383,8 @@ target/
 data/
 /runs/
 runs/
+/trained_models/
+trained_models/
 
 # Mac OS-specific storage files
 .DS_Store

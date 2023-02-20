@@ -13,12 +13,12 @@ class RealLinalgDecomposition(NamedTuple):
     vectors: Float[Array, "n vectors"]
 
 class JsonNameSpace(SimpleNamespace):
-    def to_json(self) -> str:
-        json.dumps(self, cls=NameSpaceEncoder)
-        
+    def to_json_str(self) -> str:
+        return json.dumps(self, cls=NameSpaceEncoder)
+
 #From https://gist.github.com/jdthorpe/313cafc6bdaedfbc7d8c32fcef799fbf
 class NameSpaceEncoder(JSONEncoder):
     def default(self, obj):
         if isinstance(obj, JsonNameSpace):
             return obj.__dict__
-        return super(NameSpaceEncoder, self).default(obj)
+        return json.JSONEncoder.default(self, obj)

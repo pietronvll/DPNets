@@ -1,9 +1,19 @@
-from models.ala2.types import ML_Datasets, ALA2_data
-from genlearn.io import save_haiku_checkpoint
-from datetime import datetime
+import json
 import os
-import jax.numpy as jnp
+import sys
+import inspect
+import importlib.util
+
+from datetime import datetime
+from pathlib import Path
+
 from jaxtyping import Float, Array
+from genlearn.typing import JsonNameSpace
+from models.ala2.types import ML_Datasets, ALA2_data
+from genlearn.io import save_haiku_checkpoint, load_haiku_checkpoint, load_json
+
+import jax.numpy as jnp
+import haiku as hk
 
 def load_ala2_dataset() -> ML_Datasets:
     rel_path = os.path.join(os.path.dirname(__file__), 'data/')
@@ -23,10 +33,44 @@ def load_ala2_dataset() -> ML_Datasets:
         tmp_traj.append(_ala2)
     return ML_Datasets(tmp_traj[0], tmp_traj[1], tmp_traj[2])
 
-def 
-    timestamp = datetime.now().strftime("%H%M_%-d_%-m_%-y")
+def save_model(params:hk.Params, configs:JsonNameSpace, model, base_path:str) -> None:
+    timestamp = datetime.now().strftime("%H%M_%-d%b%-y")
+    path = os.path.join(base_path, timestamp)
+    Path(path).mkdir(parents=True, exist_ok=True)
 
-    file_name = estimator_acronym + "R_" + timestamp + ".pkl"
+    ckpt_file = os.path.join(path, 'params.ckpt')    
+    cfg_file = os.path.join(path, 'configs.json')
+    model_file = os.path.join(path, 'model.py')
+    
+    save_haiku_checkpoint(params, ckpt_file)
+    with open(cfg_file, 'w') as outfile:
+        json.dump(json.loads(configs.to_json_str()), outfile)
+    with open(model_file, 'w') as outfile:
+        outfile.write(inspect.getsource(model))
+
+def import_module_from_string(name: str, source: str):
+  """
+  From https://stackoverflow.com/questions/5362771/how-to-load-a-module-from-code-in-a-string.
+  Import module from source string.
+  Example use:
+  import_module_from_string("m", "f = lambda: print('hello')")
+  m.f()
+  """
+  spec = importlib.util.spec_from_loader(name, loader=None)
+  module = importlib.util.module_from_spec(spec)
+  exec(source, module.__dict__)
+  return module
+
+def load_model(path:str) -> tuple[hk.Params, JsonNameSpace, str]:
+    ckpt_file = os.path.join(path, 'params.ckpt')    
+    cfg_file = os.path.join(path, 'configs.json')
+    model_file = os.path.join(path, 'model.py')
+
+    params = load_haiku_checkpoint(ckpt_file)
+    configs = load_json(cfg_file)
+    with open(model_file, 'r') as file:
+        source = file.read()
+    return params, configs, import_module_from_string('model', source)
 
 def lagged_dataset(trajectory: Float[Array, '...'], lagtime: int = 1, num_points: int = -1)-> tuple:
     _t = trajectory[::lagtime]
