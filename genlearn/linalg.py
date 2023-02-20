@@ -2,10 +2,11 @@ from jaxtyping import Complex, Float, Array
 
 import jax
 import jax.numpy as jnp
+from jaxtyping import Float, Array
 from genlearn.typing import RealLinalgDecomposition
 
 @jax.jit
-def spd_norm(vec: Complex[Array, "n"], spd_matrix: Float[Array, "n n"]) -> Float[Array, ""]:
+def spd_norm(vec: Complex[Array, "n"], spd_matrix: Float[Array, "n n"]) -> Float:
      _v = jnp.dot(spd_matrix, vec)
      _v_T = jnp.dot(spd_matrix.T, vec)
      return jnp.sqrt(0.5*((jnp.vdot(vec, _v + _v_T)).real))
@@ -22,3 +23,8 @@ def generalized_eigh(A: Float[Array, "n n"], B: Float[Array, "n n"]) -> RealLina
      vectors = Q@(rsqrt_Lambda@_tmp_vecs)
      return RealLinalgDecomposition(values, vectors)
 
+def fro_norm(M:Float[Array, 'd d']) -> Float:
+     return jnp.linalg.norm(M, ord='fro')
+
+def op_norm(M:Float[Array, 'd d']) -> Float:
+     return jnp.linalg.norm(M, ord=2)

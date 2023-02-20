@@ -8,6 +8,7 @@ import jax.scipy
 #MISC
 
 from genlearn.estimators import reduced_rank_regression
+from genlearn.linalg import op_norm, fro_norm
 
 def RRR_VAMP_score(
     input_covariance: Float[Array, 'd d'],
@@ -32,13 +33,23 @@ def RRR_VAMP_score(
 
 def von_neumann_entropy(matrix: Float[Array, 'd d']) -> Float[Array, 'd d']:
     vals = jnp.linalg.eigvalsh(matrix)
-    return jnp.sum(jax.scipy.special.entr(vals + 1e-7) + vals)
+    vals = jnp.clip(vals, a_min = 0)
+    return jnp.sum(jax.scipy.special.entr(vals) + vals)
 
-def VN_score(
+def VN_relaxation_v1(
     input_covariance: Float[Array, 'd d'],
     output_covariance: Float[Array, 'd d'],
     cross_covariance: Float[Array, 'd d'],
     vn_reg: float = 1.0
     ) -> Float:
+    return -1.0*(fro_norm(cross_covariance)**2 + vn_reg*von_neumann_entropy(input_covariance) + vn_reg*von_neumann_entropy(output_covariance))
 
-    return -1.0*(jnp.linalg.norm(cross_covariance, ord='fro')**2 + vn_reg*von_neumann_entropy(input_covariance) + vn_reg*von_neumann_entropy(output_covariance))
+def VN_relaxation_v2(
+    input_covariance: Float[Array, 'd d'],
+    output_covariance: Float[Array, 'd d'],
+    cross_covariance: Float[Array, 'd d'],
+    vn_reg: float = 1.0
+    ) -> Float:
+    obj = (fro_norm(cross_covariance)**2)/(op_norm(input_covariance)*op_norm(output_covariance))
+    reg = vn_reg*(von_neumann_entropy(input_covariance) + von_neumann_entropy(output_covariance))
+    return -1.0*(obj + reg)

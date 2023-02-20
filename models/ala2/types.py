@@ -3,7 +3,6 @@ import haiku as hk
 import optax
 from jaxtyping import Float, Array
 
-
 class TrainingState(NamedTuple):
     params:hk.Params
     opt_state:optax.OptState

@@ -1,4 +1,6 @@
 from models.ala2.types import ML_Datasets, ALA2_data
+from genlearn.io import save_haiku_checkpoint
+from datetime import datetime
 import os
 import jax.numpy as jnp
 from jaxtyping import Float, Array
@@ -20,6 +22,11 @@ def load_ala2_dataset() -> ML_Datasets:
         )
         tmp_traj.append(_ala2)
     return ML_Datasets(tmp_traj[0], tmp_traj[1], tmp_traj[2])
+
+def 
+    timestamp = datetime.now().strftime("%H%M_%-d_%-m_%-y")
+
+    file_name = estimator_acronym + "R_" + timestamp + ".pkl"
 
 def lagged_dataset(trajectory: Float[Array, '...'], lagtime: int = 1, num_points: int = -1)-> tuple:
     _t = trajectory[::lagtime]

@@ -1,6 +1,17 @@
 from types import SimpleNamespace
+from genlearn.typing import JsonNameSpace
 import json
 import h5py
+import haiku as hk
+import pickle
+
+def save_haiku_checkpoint(params:hk.Params, path:str):
+    with open(path, 'wb') as fp:
+        pickle.dump(params, fp)
+
+def load_haiku_checkpoint(path:str) -> hk.Params:
+    with open(path, 'rb') as fp:
+        return pickle.load(fp)
 
 def load_h5(path: str, backend: str = 'numpy') -> SimpleNamespace:
     "A simple utility to parse h5 files to Python objects accessible via dot notation"
@@ -21,8 +32,8 @@ def load_h5(path: str, backend: str = 'numpy') -> SimpleNamespace:
         return x
     return parse_h5(h5py.File(path, 'r'))
 
-def load_json(path:str) -> SimpleNamespace:
+def load_json(path:str) -> JsonNameSpace:
     "A simple utility to parse json files to Python objects accessible via dot notation"
     with open(path, "r") as json_file:
-        x = json.load(json_file, object_hook=lambda x: SimpleNamespace(**x))
+        x = json.load(json_file, object_hook=lambda x: JsonNameSpace(**x))
     return x

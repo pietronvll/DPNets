@@ -3,7 +3,7 @@ from types import SimpleNamespace
 from genlearn.io import load_json
 from genlearn.feature_learning import VN_score
 from models.ala2.net import net
-from models.ala2.types import TrainingState
+from models.ala2.types import TrainingState, Checkpoint
 from models.ala2.io import load_ala2_dataset, lagged_dataset
 
 from jaxtyping import Float, Array
@@ -28,9 +28,9 @@ def training_loop(configs:SimpleNamespace) -> hk.Params:
         phi_X = feature_map.apply(params, input_data)
         phi_Y = feature_map.apply(params, output_data)
 
-        #Mean
-        phi_X = phi_X - jnp.mean(phi_X, axis = 0)
-        phi_Y = phi_Y - jnp.mean(phi_Y, axis = 0)
+        # #Mean
+        # phi_X = phi_X - jnp.mean(phi_X, axis = 0)
+        # phi_Y = phi_Y - jnp.mean(phi_Y, axis = 0)
 
         input_covariance = jax.lax.reciprocal(_num_data)*jnp.dot(phi_X.T, phi_X)
         output_covariance = jax.lax.reciprocal(_num_data)*jnp.dot(phi_Y.T, phi_Y)
