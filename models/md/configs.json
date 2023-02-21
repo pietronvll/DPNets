@@ -1,0 +1,24 @@
+{
+    "network": {
+        "name": "VAMPnet",
+        "layer_widths": [64, 128, 128, 64, 64, 16]
+    },
+    "opt": {
+        "learning_rate": 5e-4,
+        "VAMP_order": 2,
+        "reg": 1e-1
+    },
+    "training": {
+        "log_every": 100,
+        "epochs": 2000
+    },
+    "data": {
+        "path": "../data/md_datasets/chignolin-unbiased/CLN025-0-protein-ALL.h5",
+        "name": "coordinates",
+        "lagtime": 1,
+        "batch_size":10000,
+        "shuffle": true,
+        "prng_seed": 0
+    }
+
+}

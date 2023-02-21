@@ -36,7 +36,8 @@ def training_loop(configs:SimpleNamespace) -> hk.Params:
         input_covariance = jax.lax.reciprocal(_num_data)*jnp.dot(phi_X.T, phi_X)
         output_covariance = jax.lax.reciprocal(_num_data)*jnp.dot(phi_Y.T, phi_Y)
         cross_covariance = jax.lax.reciprocal(_num_data)*jnp.dot(phi_X.T, phi_Y)
-        return VN_relaxation(input_covariance, output_covariance, cross_covariance)
+        #return VN_relaxation(input_covariance, output_covariance, cross_covariance, vn_reg = configs.opt.reg)
+        return VAMP_score(input_covariance, output_covariance, cross_covariance, strategy='pinv')
     
     @jax.jit
     def update(state: TrainingState, input_data: Float[Array, 'n d'], output_data: Float[Array, 'n d']) -> TrainingState:
@@ -68,11 +69,23 @@ def training_loop(configs:SimpleNamespace) -> hk.Params:
             steps = steps + 1
             if steps%configs.training.log_every == 0:
                 tr_loss = np.asarray(loss_value)
-                ts_loss = np.asarray(loss_fn(state.params, X_test, Y_test))
-                print(f"{steps}: SCORE {-1.0*tr_loss:.3f}")
+                ts_loss = np.asarray(loss_fn(state.params, X_test[batch_idxs], Y_test[batch_idxs]))
+                
+                _num_data = float(X_test[batch_idxs].shape[0])
+                phi_X = feature_map.apply(state.params, X_test[batch_idxs])
+                phi_Y = feature_map.apply(state.params, Y_test[batch_idxs])
+                input_covariance = jax.lax.reciprocal(_num_data)*jnp.dot(phi_X.T, phi_X)
+                output_covariance = jax.lax.reciprocal(_num_data)*jnp.dot(phi_Y.T, phi_Y)
+                cross_covariance = jax.lax.reciprocal(_num_data)*jnp.dot(phi_X.T, phi_Y)
+
+                vmp_pinv = -1.0*np.asarray(VAMP_score(input_covariance, output_covariance, cross_covariance, strategy='pinv'))
+                #vmp_trunc = -1.0*np.asarray(VAMP_score(input_covariance, output_covariance, cross_covariance, strategy='trunc'))
+
+                print(f"{steps}: reVAMP {-1.0*ts_loss:.3f} \t VAMP {vmp_pinv:.3f}")
                 writer.add_scalars("Score", {
                     'train': -1.0*tr_loss,
-                    'test': -1.0*ts_loss
+                    'test': -1.0*ts_loss,
+                    'VAMP2': vmp_pinv
                 }, steps) 
     return state.params
 
