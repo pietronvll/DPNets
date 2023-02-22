@@ -37,3 +37,15 @@ def VN_relaxation(
     obj = (fro_norm(cross_covariance)**2)/(op_norm(input_covariance)*op_norm(output_covariance))
     reg = vn_reg*(von_neumann_entropy(input_covariance) + von_neumann_entropy(output_covariance))
     return -1.0*(obj + reg)
+
+def eigenspace_loss(
+    right_cov_X: Float[Array, 'd d'],
+    left_right_cov_X: Float[Array, 'd d'],
+    left_right_cov_XY: Float[Array, 'd d'],
+    orth_reg: float = 1.0,
+    norm_reg: float = 1.0
+    ) -> Float:
+    off_diag_loss = fro_norm(left_right_cov_XY - jnp.diag(jnp.diag(left_right_cov_XY)))**2
+    orth_loss = fro_norm(left_right_cov_X - jnp.eye(left_right_cov_X.shape[0]))**2
+    norm_loss = fro_norm(right_cov_X - jnp.eye(right_cov_X.shape[0]))**2
+    return off_diag_loss + orth_reg*orth_loss + norm_reg*norm_loss - 0.2*jnp.linalg.norm(jnp.diag(left_right_cov_XY))

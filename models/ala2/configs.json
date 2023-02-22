@@ -1,7 +1,7 @@
 {
     "network": {
         "name": "VAMPnet",
-        "layer_widths": [64, 128, 128, 64, 64, 16]
+        "layer_widths": [64, 128, 128, 64, 64, 32]
     },
     "opt": {
         "learning_rate": 5e-4,
