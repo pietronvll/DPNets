@@ -12,8 +12,11 @@ from genlearn.io import save_haiku_checkpoint, load_haiku_checkpoint, load_json
 
 import jax
 import jax.numpy as jnp
+import numpy as np
 import haiku as hk
 import h5py
+import MDAnalysis as mda
+from MDAnalysis.analysis.distances import self_distance_array
 
 def h5_trajectory_dataloader(h5_dataset: h5py.Dataset, batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
     num_samples = h5_dataset.shape[0] - lagtime
@@ -23,6 +26,27 @@ def h5_trajectory_dataloader(h5_dataset: h5py.Dataset, batch_size: int, lagtime:
     for i in range(num_samples // batch_size):
         batch_idxs = idxs[batch_size*i:batch_size*(i+1)]
         yield jnp.asarray(h5_dataset[batch_idxs]), jnp.asarray(h5_dataset[batch_idxs + lagtime])
+
+def heavy_atom_distance_series(toplogy: str, trajectory: str) -> tuple[Float[np.ndarray, 'a ts 3'], Float[np.ndarray, '6']]:
+    u = mda.Universe(toplogy, trajectory)
+    heavy_atoms = u.select_atoms('not name H*')
+    return u.trajectory.timeseries(heavy_atoms), u.dimensions
+
+def mdanalysis_dataloader(timeseries:Float[np.ndarray, 'a ts 3'], box:Float[np.ndarray, '6'], batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
+    num_samples = timeseries.shape[1] - lagtime
+    num_atoms = timeseries.shape[0]
+    idxs = jnp.arange(num_samples)
+    if shuffle:
+        idxs = jax.random.permutation(key, idxs)
+    for i in range(num_samples // batch_size):
+        batch_idxs = idxs[batch_size*i:batch_size*(i+1)]
+        num_distances = num_atoms * (num_atoms - 1) // 2
+        dist_X = np.zeros((batch_size, num_distances))
+        dist_Y = np.zeros((batch_size, num_distances))
+        for idx, j in enumerate(batch_idxs):
+            self_distance_array(timeseries[:, j, :], box=box, result = dist_X[idx])
+            self_distance_array(timeseries[:, j + lagtime, :], box=box, result = dist_Y[idx])
+        yield jnp.asarray(dist_X), jnp.asarray(dist_Y)
 
 def save_model(params:hk.Params, configs:JsonNameSpace, model, base_path:str) -> None:
     timestamp = datetime.now().strftime("%H%M_%-d%b%-y")

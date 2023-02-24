@@ -4,7 +4,7 @@ from genlearn.io import load_json
 from genlearn.feature_learning import VN_relaxation, VAMP_score
 import models.md.model
 from models.md.types import TrainingState
-from models.md.io import h5_trajectory_dataloader, save_model
+from models.md.io import mdanalysis_dataloader, heavy_atom_distance_series, save_model
 
 from jaxtyping import Float, Array
 import jax.numpy as jnp
@@ -19,7 +19,7 @@ def training_loop(configs:SimpleNamespace) -> hk.Params:
     feature_map = hk.without_apply_rng(hk.transform(lambda x: models.md.model.net(x, configs)))
     optimizer = optax.adam(learning_rate=configs.opt.learning_rate)
     writer = SummaryWriter()
-    coordinates = h5py.File(configs.data.path)[configs.data.name]
+    coordinates, box = heavy_atom_distance_series(configs.data.topology, configs.data.trajectory)
 
     def loss_fn(params:hk.Params, input_data: Float[Array, 'n d'], output_data: Float[Array, 'n d']) -> Float:
         _num_data = float(input_data.shape[0])
@@ -43,7 +43,9 @@ def training_loop(configs:SimpleNamespace) -> hk.Params:
         params = optax.apply_updates(state.params, updates)
         return loss_value, TrainingState(params, opt_state)
 
-    initial_params = feature_map.init(jax.random.PRNGKey(seed=0), jnp.empty(coordinates.shape[1:]))
+    num_atoms = coordinates.shape[0]
+    num_distances = num_atoms * (num_atoms - 1) // 2
+    initial_params = feature_map.init(jax.random.PRNGKey(seed=0), jnp.empty(num_distances,))
     initial_opt_state = optimizer.init(initial_params)
     state = TrainingState(initial_params, initial_opt_state)
     steps = 0
@@ -51,7 +53,7 @@ def training_loop(configs:SimpleNamespace) -> hk.Params:
     # Training & evaluation loop.
     for epoch in range(configs.training.epochs):
         key, _k = jax.random.split(key)
-        dataset = h5_trajectory_dataloader(coordinates, configs.data.batch_size, configs.data.lagtime, shuffle = configs.data.shuffle, key=_k)
+        dataset = mdanalysis_dataloader(coordinates, box, configs.data.batch_size, configs.data.lagtime, shuffle = configs.data.shuffle, key=_k)
         for (X, Y) in dataset:
             loss_value, state = update(state, X, Y)
             steps = steps + 1
