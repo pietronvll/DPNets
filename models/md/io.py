@@ -17,6 +17,7 @@ import haiku as hk
 import h5py
 import MDAnalysis as mda
 from MDAnalysis.analysis.distances import self_distance_array
+from tqdm import tqdm
 
 def h5_trajectory_dataloader(h5_dataset: h5py.Dataset, batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
     num_samples = h5_dataset.shape[0] - lagtime
@@ -30,23 +31,23 @@ def h5_trajectory_dataloader(h5_dataset: h5py.Dataset, batch_size: int, lagtime:
 def heavy_atom_distance_series(toplogy: str, trajectory: str) -> tuple[Float[np.ndarray, 'a ts 3'], Float[np.ndarray, '6']]:
     u = mda.Universe(toplogy, trajectory)
     heavy_atoms = u.select_atoms('not name H*')
-    return u.trajectory.timeseries(heavy_atoms), u.dimensions
-
-def mdanalysis_dataloader(timeseries:Float[np.ndarray, 'a ts 3'], box:Float[np.ndarray, '6'], batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
-    num_samples = timeseries.shape[1] - lagtime
+    timeseries = u.trajectory.timeseries(heavy_atoms)
+    num_samples = timeseries.shape[1]
     num_atoms = timeseries.shape[0]
+    num_distances = num_atoms * (num_atoms - 1) // 2
+    distances = np.zeros((num_samples, num_distances))
+    for idx in tqdm(range(num_samples), desc='Precomputing distances'):
+        self_distance_array(timeseries[:, idx, :], box = u.dimensions, result = distances[idx])
+    return distances
+
+def mdanalysis_dataloader(distances:Float[np.ndarray, 'n d'], batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
+    num_samples = distances.shape[0] - lagtime
     idxs = jnp.arange(num_samples)
     if shuffle:
         idxs = jax.random.permutation(key, idxs)
     for i in range(num_samples // batch_size):
         batch_idxs = idxs[batch_size*i:batch_size*(i+1)]
-        num_distances = num_atoms * (num_atoms - 1) // 2
-        dist_X = np.zeros((batch_size, num_distances))
-        dist_Y = np.zeros((batch_size, num_distances))
-        for idx, j in enumerate(batch_idxs):
-            self_distance_array(timeseries[:, j, :], box=box, result = dist_X[idx])
-            self_distance_array(timeseries[:, j + lagtime, :], box=box, result = dist_Y[idx])
-        yield jnp.asarray(dist_X), jnp.asarray(dist_Y)
+        yield distances[batch_idxs], distances[batch_idxs + lagtime]
 
 def save_model(params:hk.Params, configs:JsonNameSpace, model, base_path:str) -> None:
     timestamp = datetime.now().strftime("%H%M_%-d%b%-y")

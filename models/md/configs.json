@@ -1,7 +1,7 @@
 {
     "network": {
         "name": "VAMPnet",
-        "layer_widths": [512, 128, 128, 64, 64, 16]
+        "layer_widths": [128, 128, 64, 16]
     },
     "opt": {
         "learning_rate": 5e-4,
@@ -9,15 +9,15 @@
         "reg": 1e-1
     },
     "training": {
-        "log_every": 100,
-        "epochs": 2000
+        "log_every": 5,
+        "epochs": 1
     },
     "data": {
         "topology": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein.pdb",
         "trajectory": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein-ALL.dcd",
         "name": "CLN025",
         "lagtime": 1,
-        "batch_size":1000,
+        "batch_size":10000,
         "shuffle": true,
         "prng_seed": 0
     }

@@ -385,6 +385,8 @@ data/
 runs/
 /trained_models/
 trained_models/
+/tmp/
+tmp/
 
 # Mac OS-specific storage files
 .DS_Store
