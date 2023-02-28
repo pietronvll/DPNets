@@ -4,13 +4,13 @@
         "layer_widths": [128, 128, 64, 16]
     },
     "opt": {
-        "learning_rate": 5e-4,
+        "learning_rate": 1e-3,
         "VAMP_order": 2,
         "reg": 1e-1
     },
     "training": {
-        "log_every": 5,
-        "epochs": 1
+        "log_every": 100,
+        "epochs": 1000
     },
     "data": {
         "topology": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein.pdb",
@@ -19,6 +19,7 @@
         "lagtime": 1,
         "batch_size":10000,
         "shuffle": true,
+        "standardize": true,
         "prng_seed": 0
     }
 

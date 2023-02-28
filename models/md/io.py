@@ -28,7 +28,12 @@ def h5_trajectory_dataloader(h5_dataset: h5py.Dataset, batch_size: int, lagtime:
         batch_idxs = idxs[batch_size*i:batch_size*(i+1)]
         yield jnp.asarray(h5_dataset[batch_idxs]), jnp.asarray(h5_dataset[batch_idxs + lagtime])
 
-def heavy_atom_distance_series(toplogy: str, trajectory: str) -> tuple[Float[np.ndarray, 'a ts 3'], Float[np.ndarray, '6']]:
+def standardize_distances(distances: Float[np.ndarray, 'n d']) -> Float[np.ndarray, 'n d']:
+    distances -= distances.mean(axis=0)
+    distances /= distances.std(axis=0)
+    return distances
+
+def heavy_atom_distance_series(toplogy: str, trajectory: str, standardize:bool = True) -> tuple[Float[np.ndarray, 'a ts 3'], Float[np.ndarray, '6']]:
     u = mda.Universe(toplogy, trajectory)
     heavy_atoms = u.select_atoms('not name H*')
     timeseries = u.trajectory.timeseries(heavy_atoms)
@@ -38,6 +43,8 @@ def heavy_atom_distance_series(toplogy: str, trajectory: str) -> tuple[Float[np.
     distances = np.zeros((num_samples, num_distances))
     for idx in tqdm(range(num_samples), desc='Precomputing distances'):
         self_distance_array(timeseries[:, idx, :], box = u.dimensions, result = distances[idx])
+    if standardize:
+        distances = standardize_distances(distances)
     return distances
 
 def mdanalysis_dataloader(distances:Float[np.ndarray, 'n d'], batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
@@ -50,8 +57,7 @@ def mdanalysis_dataloader(distances:Float[np.ndarray, 'n d'], batch_size: int, l
         yield distances[batch_idxs], distances[batch_idxs + lagtime]
 
 def save_model(params:hk.Params, configs:JsonNameSpace, model, base_path:str) -> None:
-    timestamp = datetime.now().strftime("%H%M_%-d%b%-y")
-    path = os.path.join(base_path, timestamp)
+    path = os.path.join(base_path, 'model')
     Path(path).mkdir(parents=True, exist_ok=True)
 
     ckpt_file = os.path.join(path, 'params.ckpt')    
