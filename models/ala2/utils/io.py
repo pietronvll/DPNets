@@ -1,6 +1,5 @@
 import json
 import os
-import sys
 import inspect
 import importlib.util
 
@@ -8,9 +7,9 @@ from datetime import datetime
 from pathlib import Path
 
 from jaxtyping import Float, Array
-from genlearn.typing import JsonNameSpace
-from models.ala2.types import ML_Datasets, ALA2_data
-from genlearn.io import save_haiku_checkpoint, load_haiku_checkpoint, load_json
+from koopnet.typing import JsonNameSpace
+from models.ala2.utils.types import ML_Datasets, ALA2_data
+from koopnet.io import save_haiku_checkpoint, load_haiku_checkpoint, load_json
 
 import jax.numpy as jnp
 import haiku as hk

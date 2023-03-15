@@ -7,8 +7,8 @@ from datetime import datetime
 from pathlib import Path
 
 from jaxtyping import Float, Array
-from genlearn.typing import JsonNameSpace
-from genlearn.io import save_haiku_checkpoint, load_haiku_checkpoint, load_json
+from koopnet.typing import JsonNameSpace
+from koopnet.io import save_haiku_checkpoint, load_haiku_checkpoint, load_json
 
 import jax
 import jax.numpy as jnp

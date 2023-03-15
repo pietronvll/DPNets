@@ -1,5 +1,5 @@
 from types import SimpleNamespace
-from genlearn.typing import JsonNameSpace
+from koopnet.typing import JsonNameSpace
 import json
 import h5py
 import haiku as hk

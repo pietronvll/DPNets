@@ -3,7 +3,7 @@ from jaxtyping import Complex, Float, Array
 import jax
 import jax.numpy as jnp
 from jaxtyping import Float, Array
-from genlearn.typing import RealLinalgDecomposition
+from koopnet.typing import RealLinalgDecomposition
 
 @jax.jit
 def spd_norm(vec: Complex[Array, "n"], spd_matrix: Float[Array, "n n"]) -> Float:

@@ -7,7 +7,7 @@ import jax.numpy as jnp
 import jax.scipy
 #MISC
 
-from genlearn.linalg import op_norm, fro_norm, inv_sqrt
+from koopnet.linalg import op_norm, fro_norm, inv_sqrt
 
 def VAMP_score(
     input_covariance: Float[Array, 'd d'],

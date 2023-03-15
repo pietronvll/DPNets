@@ -31,8 +31,9 @@ def download(url, filename):
             shutil.copyfileobj(r_raw, f)
     return path
 
-if __name__ == '__main__': 
-    data_path = os.path.join(os.path.dirname(__file__), 'data/')
+if __name__ == '__main__':
+    model_path, _ = os.path.split(os.path.dirname(__file__))  
+    data_path = os.path.join(model_path, 'data/')
     if not os.path.exists(data_path):  
         os.makedirs(data_path)
     else:

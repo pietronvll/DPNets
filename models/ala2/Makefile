@@ -1,10 +1,7 @@
 .ONESHELL:
-train_reVAMP:
+train:
 	@cd ~/genlearn
-	@python -m models.ala2.train_reVAMP
-train_eigenspace:
-	@cd ~/genlearn
-	@python -m models.ala2.train_eigenspace
+	@python -m models.ala2.train
 dataset:
 	@cd ~/genlearn
-	@python -m models.ala2.get_dataset
+	@python -m models.ala2.scripts.get_dataset

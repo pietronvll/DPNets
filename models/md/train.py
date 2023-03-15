@@ -1,7 +1,7 @@
 import os
 from types import SimpleNamespace
-from genlearn.io import load_json
-from genlearn.feature_learning import VN_relaxation, VAMP_score
+from koopnet.io import load_json
+from koopnet.feature_learning import VN_relaxation, VAMP_score
 import models.md.model
 from models.md.types import TrainingState
 from models.md.io import mdanalysis_dataloader, heavy_atom_distance_series, save_model

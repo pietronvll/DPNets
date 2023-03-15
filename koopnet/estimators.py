@@ -18,8 +18,8 @@ from torch.utils.tensorboard import SummaryWriter
 #MISC
 from einops import einsum 
 
-from genlearn.typing import LinalgDecomposition, RealLinalgDecomposition
-from genlearn.linalg import batch_spd_norm, generalized_eigh
+from koopnet.typing import LinalgDecomposition, RealLinalgDecomposition
+from koopnet.linalg import batch_spd_norm, generalized_eigh
 
 def reduced_rank_regression(
     input_covariance: Float[Array, "d d"],

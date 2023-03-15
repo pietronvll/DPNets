@@ -4,8 +4,8 @@ from jaxtyping import Float, Array
 import jax
 import jax.numpy as jnp
 from tqdm import tqdm
-from genlearn.estimators import reduced_rank_regression, randomized_reduced_rank_regression, sq_error
-from genlearn.io import load_json
+from koopnet.estimators import reduced_rank_regression, randomized_reduced_rank_regression, sq_error
+from koopnet.io import load_json
 
 CONFIGS_PATH = os.path.join(os.path.dirname(__file__), 'configs.json')
 configs = load_json(CONFIGS_PATH)

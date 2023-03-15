@@ -302,6 +302,7 @@ TSWLatexianTemp*
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
+
 *.py[cod]
 
 # C extensions
@@ -397,3 +398,4 @@ tmp/
 
 # Mypy cache
 .mypy_cache/
+.vscode/

@@ -9,8 +9,8 @@ from jaxtyping import Float, Array
 from tqdm import tqdm
 from sklearn.model_selection import train_test_split
 from models.MovieLens25M.data_processing import load_ratings, get_yearly_data, make_dataset
-from genlearn.estimators import reduced_rank_regression, randomized_reduced_rank_regression, sq_error
-from genlearn.io import load_json
+from koopnet.estimators import reduced_rank_regression, randomized_reduced_rank_regression, sq_error
+from koopnet.io import load_json
 
 class Errors(NamedTuple):
     train: Float[Array, '...']
