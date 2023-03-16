@@ -399,3 +399,4 @@ tmp/
 # Mypy cache
 .mypy_cache/
 .vscode/
+wandb/
