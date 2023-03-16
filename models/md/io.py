@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from jaxtyping import Float, Array
-from koopnet.typing import JsonNameSpace
+from koopnet.typing import JsonObj
 from koopnet.io import save_haiku_checkpoint, load_haiku_checkpoint, load_json
 
 import jax
@@ -56,7 +56,7 @@ def mdanalysis_dataloader(distances:Float[np.ndarray, 'n d'], batch_size: int, l
         batch_idxs = idxs[batch_size*i:batch_size*(i+1)]
         yield distances[batch_idxs], distances[batch_idxs + lagtime]
 
-def save_model(params:hk.Params, configs:JsonNameSpace, model, base_path:str) -> None:
+def save_model(params:hk.Params, configs:JsonObj, model, base_path:str) -> None:
     path = os.path.join(base_path, 'model')
     Path(path).mkdir(parents=True, exist_ok=True)
 
@@ -83,7 +83,7 @@ def import_module_from_string(name: str, source: str):
   exec(source, module.__dict__)
   return module
 
-def load_model(path:str) -> tuple[hk.Params, JsonNameSpace, str]:
+def load_model(path:str) -> tuple[hk.Params, JsonObj, str]:
     ckpt_file = os.path.join(path, 'params.ckpt')    
     cfg_file = os.path.join(path, 'configs.json')
     model_file = os.path.join(path, 'model.py')

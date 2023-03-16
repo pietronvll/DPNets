@@ -4,7 +4,7 @@ from typing import Optional
 from koopnet.io import load_json
 from koopnet.feature_learning import VN_relaxation, minkowski_score, VAMP_score
 import models.ala2.model
-from models.ala2.utils.types import TrainingState
+from models.ala2.utils.typing import TrainingState
 from models.ala2.utils.io import load_ala2_dataset, lagged_dataset, save_model
 
 from jaxtyping import Float, Array
@@ -41,7 +41,6 @@ def training_loop(configs:SimpleNamespace) -> hk.Params:
     
     @jax.jit
     def update(state: TrainingState, input_data: Float[Array, 'n d'], output_data: Float[Array, 'n d']) -> TrainingState:
-        """Learning rule (stochastic gradient descent)."""
         loss_value, grads = jax.value_and_grad(loss_fn)(state.params, input_data, output_data)
         updates, opt_state = optimizer.update(grads, state.opt_state)
         params = optax.apply_updates(state.params, updates)

@@ -2,37 +2,37 @@ import json
 import os
 import inspect
 import importlib.util
+from typing import NamedTuple
 
 from datetime import datetime
 from pathlib import Path
 
 from jaxtyping import Float, Array
-from koopnet.typing import JsonNameSpace
-from models.ala2.utils.types import ML_Datasets, ALA2_data
+from koopnet.typing import JsonObj
 from koopnet.io import save_haiku_checkpoint, load_haiku_checkpoint, load_json
 
 import jax.numpy as jnp
 import haiku as hk
 
-def load_ala2_dataset() -> ML_Datasets:
-    rel_path = os.path.join(os.path.dirname(__file__), 'data/')
+class Dataset(NamedTuple):
+    train: Float[Array, '...']
+    test: Float[Array, '...']
+    validation: Float[Array, '...']
+
+def load_ala2_data(descriptor:str) -> Dataset:
+    model_path, _ = os.path.split(os.path.dirname(__file__)) 
+    rel_path = os.path.join(model_path, 'data/')
     files = {
         "dihedrals": "alanine-dipeptide-3x250ns-backbone-dihedrals.npz",
         "distances": "alanine-dipeptide-3x250ns-heavy-atom-distances.npz",
         "positions": "alanine-dipeptide-3x250ns-heavy-atom-positions.npz",
     }
-    array_names = [f"arr_{idx}" for idx in range(3)]
-    tmp_traj = []
-    for aname in array_names:
-        _ala2 = ALA2_data(
-            dihedrals = jnp.load(os.path.join(rel_path, files["dihedrals"]))[aname],
-            distances = jnp.load(os.path.join(rel_path, files["distances"]))[aname],
-            positions = jnp.load(os.path.join(rel_path, files["positions"]))[aname],
-        )
-        tmp_traj.append(_ala2)
-    return ML_Datasets(tmp_traj[0], tmp_traj[1], tmp_traj[2])
+    if descriptor not in ['dihedrals', 'distances', 'positions']:
+        raise ValueError(f"descriptor must be one of 'dihedrals', 'distances', 'positions'. Got {descriptor}")
+    ds = [jnp.load(os.path.join(rel_path, files[descriptor]))[f"arr_{idx}"] for idx in range(3)]
+    return Dataset(*ds)
 
-def save_model(params:hk.Params, configs:JsonNameSpace, model, base_path:str) -> None:
+def save_model(params:hk.Params, configs:JsonObj, model, base_path:str) -> None:
     timestamp = datetime.now().strftime("%H%M_%-d%b%-y")
     path = os.path.join(base_path, timestamp)
     Path(path).mkdir(parents=True, exist_ok=True)
@@ -60,7 +60,7 @@ def import_module_from_string(name: str, source: str):
   exec(source, module.__dict__)
   return module
 
-def load_model(path:str) -> tuple[hk.Params, JsonNameSpace, str]:
+def load_model(path:str) -> tuple[hk.Params, JsonObj, str]:
     ckpt_file = os.path.join(path, 'params.ckpt')    
     cfg_file = os.path.join(path, 'configs.json')
     model_file = os.path.join(path, 'model.py')
@@ -72,8 +72,5 @@ def load_model(path:str) -> tuple[hk.Params, JsonNameSpace, str]:
     return params, configs, import_module_from_string('model', source)
 
 def lagged_dataset(trajectory: Float[Array, '...'], lagtime: int = 1, num_points: int = -1)-> tuple:
-    _t = trajectory[::lagtime]
-    if num_points < 0: #return all
-        return (_t[:-1], _t[1:])
-    else:
-        return (_t[:-1][:num_points], _t[1:][:num_points])
+    max_pts = trajectory - lagtime
+    return (trajectory[:max_pts], trajectory[lagtime:])

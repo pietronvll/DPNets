@@ -1,18 +1,16 @@
 {
+    "project_name": "ala2_feature_learning",
     "network": {
-        "name": "VAMPnet",
         "layer_widths": [64, 128, 128, 64, 64, 32]
     },
     "opt": {
-        "learning_rate": 5e-4,
-        "VAMP_order": 2,
-        "reg": 1e-1
+        "learning_rate": 1e-3
     },
     "training": {
         "batch_dim":10000,
         "log_every": 100,
-        "epochs": 2000,
+        "epochs": 200,
         "lagtime": 1,
-        "test_lagtime": 1
+        "von_neumann_reg": 1e-1
     }
 }

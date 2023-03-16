@@ -1,9 +1,11 @@
 from types import SimpleNamespace
-from koopnet.typing import JsonNameSpace
+from koopnet.typing import JsonObj
 import json
 import h5py
 import haiku as hk
 import pickle
+import jax.numpy as jnp
+import jax
 
 def save_haiku_checkpoint(params:hk.Params, path:str):
     with open(path, 'wb') as fp:
@@ -32,8 +34,15 @@ def load_h5(path: str, backend: str = 'numpy') -> SimpleNamespace:
         return x
     return parse_h5(h5py.File(path, 'r'))
 
-def load_json(path:str) -> JsonNameSpace:
+def load_json(path:str) -> JsonObj:
     "A simple utility to parse json files to Python objects accessible via dot notation"
     with open(path, "r") as json_file:
-        x = json.load(json_file, object_hook=lambda x: JsonNameSpace(**x))
+        x = json.load(json_file, object_hook=lambda x: JsonObj(**x))
     return x
+
+def batch_iterator(num_samples:int, num_batches:int, shuffle:bool=False, key=None):
+    idxs = jnp.arange(num_samples)
+    if shuffle:
+        idxs = jax.random.permutation(key, idxs)
+    for i in range(num_samples // num_batches):
+        yield idxs[num_batches*i:num_batches*(i+1)]

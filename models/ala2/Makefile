@@ -1,7 +1,7 @@
 .ONESHELL:
 train:
-	@cd ~/genlearn
-	@python -m models.ala2.train
+	@cd ~/koopnet
+	@python -m models.ala2.scripts.train
 dataset:
-	@cd ~/genlearn
+	@cd ~/koopnet
 	@python -m models.ala2.scripts.get_dataset

@@ -4,7 +4,7 @@ from typing import Optional
 from koopnet.io import load_json
 from koopnet.feature_learning import eigenspace_loss
 import models.ala2.model
-from models.ala2.utils.types import TrainingState
+from models.ala2.utils.typing import TrainingState
 from models.ala2.utils.io import load_ala2_dataset, lagged_dataset, save_model
 
 from jaxtyping import Float, Array
