@@ -7,10 +7,10 @@
         "learning_rate": 1e-3
     },
     "training": {
-        "batch_dim":10000,
+        "batch_dim":32000,
         "log_every": 100,
-        "epochs": 200,
-        "lagtime": 1,
+        "epochs": 10000,
+        "lagtime": 10,
         "von_neumann_reg": 1e-1
     }
 }

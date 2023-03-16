@@ -1,0 +1,51 @@
+wandb_version: 1
+
+_wandb:
+  desc: null
+  value:
+    cli_version: 0.14.0
+    is_jupyter_run: false
+    is_kaggle_kernel: false
+    python_version: 3.10.8
+    start_time: 1678959140.692422
+    t:
+      1:
+      - 12
+      - 45
+      - 55
+      2:
+      - 12
+      - 45
+      - 55
+      3:
+      - 16
+      - 23
+      4: 3.10.8
+      5: 0.14.0
+      8:
+      - 5
+network:
+  desc: null
+  value:
+    layer_widths:
+    - 64
+    - 128
+    - 128
+    - 64
+    - 64
+    - 32
+opt:
+  desc: null
+  value:
+    learning_rate: 0.001
+project_name:
+  desc: null
+  value: ala2_feature_learning
+training:
+  desc: null
+  value:
+    batch_dim: 10000
+    epochs: 200
+    lagtime: 1
+    log_every: 100
+    von_neumann_reg: 0.1
