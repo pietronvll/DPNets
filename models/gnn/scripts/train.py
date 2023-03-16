@@ -2,9 +2,9 @@ import os
 from types import SimpleNamespace
 from koopnet.io import load_json
 from koopnet.feature_learning import VN_relaxation, VAMP_score
-import models.gnn.model
-from models.gnn.types import TrainingState
-from models.gnn.io import mdanalysis_dataloader, heavy_atom_distance_series, save_model
+import models.gnn.utils.nets
+from models.gnn.utils.typing import TrainingState
+from models.gnn.utils.io import mdanalysis_dataloader, heavy_atom_distance_series, save_model
 
 from jaxtyping import Float, Array
 import jax.numpy as jnp
@@ -16,7 +16,7 @@ from datetime import datetime
 import tensorflow as tf
 
 def training_loop(configs:SimpleNamespace, base_path:str) -> hk.Params:
-    feature_map = hk.without_apply_rng(hk.transform(lambda x: models.gnn.model.net(x, configs)))
+    feature_map = hk.without_apply_rng(hk.transform(lambda x: models.gnn.utils.nets.net(x, configs)))
     optimizer = optax.adam(learning_rate=configs.opt.learning_rate)
     distances = heavy_atom_distance_series(configs.data.topology, configs.data.trajectory, standardize = configs.data.standardize)
 
@@ -88,4 +88,4 @@ if __name__ == '__main__':
     timestamp = datetime.now().strftime("%H%M_%-d%b%-y")
     base_path = os.path.join(os.path.dirname(__file__), "runs/", timestamp)
     params = training_loop(configs, base_path)
-    save_model(params, configs, models.gnn.model, base_path)
+    save_model(params, configs, models.gnn.utils.nets, base_path)

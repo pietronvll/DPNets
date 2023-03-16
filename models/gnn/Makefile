@@ -1,4 +1,4 @@
 .ONESHELL:
 train:
-	@cd ~/genlearn
-	@python -m models.md.train
+	@cd ~/koopnet
+	@python -m models.gnn.scripts.train
