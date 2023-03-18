@@ -15,6 +15,7 @@
     "data": {
         "topology": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein.pdb",
         "trajectory": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein-ALL.dcd",
+        "cutoff": 2.0,
         "name": "CLN025",
         "lagtime": 1,
         "batch_size":10000,

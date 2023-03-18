@@ -33,6 +33,19 @@ def standardize_distances(distances: Float[np.ndarray, 'n d']) -> Float[np.ndarr
     distances /= distances.std(axis=0)
     return distances
 
+def radius_graph(topology: str, trajectory: str, cutoff: float):
+    u = mda.Universe(topology, trajectory)
+    heavy_atoms = u.select_atoms('not name H*')
+    timeseries = u.trajectory.timeseries(heavy_atoms)
+    num_samples = timeseries.shape[1]
+    num_atoms = timeseries.shape[0]
+    num_distances = num_atoms * (num_atoms - 1) // 2
+    distances = np.zeros((num_samples, num_distances))
+    for idx in tqdm(range(num_samples), desc='Precomputing distances'):
+        self_distance_array(timeseries[:, idx, :], box = u.dimensions, result = distances[idx])
+    distances = standardize_distances(distances)
+    return distances
+
 def heavy_atom_distance_series(toplogy: str, trajectory: str, standardize:bool = True) -> tuple[Float[np.ndarray, 'a ts 3'], Float[np.ndarray, '6']]:
     u = mda.Universe(toplogy, trajectory)
     heavy_atoms = u.select_atoms('not name H*')
