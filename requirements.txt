@@ -1,4 +1,4 @@
-dm_haiku==0.0.9
+dm-haiku==0.0.9
 einops==0.6.0
 flax==0.6.7
 h5py==3.8.0
