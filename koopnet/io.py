@@ -40,9 +40,9 @@ def load_json(path:str) -> JsonObj:
         x = json.load(json_file, object_hook=lambda x: JsonObj(**x))
     return x
 
-def batch_iterator(num_samples:int, num_batches:int, shuffle:bool=False, key=None):
+def batch_iterator(num_samples:int, batch_size:int, shuffle:bool=False, key=None):
     idxs = jnp.arange(num_samples)
     if shuffle:
         idxs = jax.random.permutation(key, idxs)
-    for i in range(num_samples // num_batches):
-        yield idxs[num_batches*i:num_batches*(i+1)]
+    for i in range(num_samples // batch_size):
+        yield idxs[batch_size*i:batch_size*(i+1)]
