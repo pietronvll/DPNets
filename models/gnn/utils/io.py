@@ -20,20 +20,6 @@ import MDAnalysis as mda
 from MDAnalysis.analysis.distances import self_distance_array
 from tqdm import tqdm
 
-def h5_trajectory_dataloader(h5_dataset: h5py.Dataset, batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
-    num_samples = h5_dataset.shape[0] - lagtime
-    idxs = jnp.arange(num_samples)
-    if shuffle:
-        idxs = jax.random.permutation(key, idxs)
-    for i in range(num_samples // batch_size):
-        batch_idxs = idxs[batch_size*i:batch_size*(i+1)]
-        yield jnp.asarray(h5_dataset[batch_idxs]), jnp.asarray(h5_dataset[batch_idxs + lagtime])
-
-def standardize_distances(distances: Float[np.ndarray, 'n d']) -> Float[np.ndarray, 'n d']:
-    distances -= distances.mean(axis=0)
-    distances /= distances.std(axis=0)
-    return distances
-
 def radius_graph(coords, cutoff = 1.0, box = None):
     p, d = mda.lib.distances.self_capped_distance(coords, cutoff, box= box)
     #Make the graph undirected
@@ -41,7 +27,7 @@ def radius_graph(coords, cutoff = 1.0, box = None):
     _edges = np.concatenate([d, d], axis=0)
     return _senders_receivers, np.expand_dims(_edges, axis = 1)
 
-def trajectory_to_graphs_list(topology: str, trajectory: str, cutoff: float, chunksize = 2048):
+def trajectory_to_graphs_list(topology: str, trajectory: str, cutoff: float, chunksize: int = 2048):
     u = mda.Universe(topology, trajectory)
     timeseries = u.trajectory.timeseries(order='fac')
     node_features = np.expand_dims(u.atoms.masses, axis=1)
@@ -69,7 +55,7 @@ def trajectory_to_graphs_list(topology: str, trajectory: str, cutoff: float, chu
             graphs.append(graph)
     return graphs
 
-def graph_dataloader(graphs: list[jraph.GraphsTuple], batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
+def graph_dataloader(graphs: list[jraph.GraphsTuple], batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> tuple:
     num_samples = len(graphs) - lagtime
     _iterator = batch_iterator(num_samples, batch_size, shuffle=shuffle, key=key)
     for batch_idxs in _iterator:
@@ -77,6 +63,20 @@ def graph_dataloader(graphs: list[jraph.GraphsTuple], batch_size: int, lagtime:i
         batch_out = [graphs[idx + lagtime] for idx in batch_idxs]
 
         yield jraph.batch(batch_in), jraph.batch(batch_out)
+
+def h5_trajectory_dataloader(h5_dataset: h5py.Dataset, batch_size: int, lagtime:int = 1, shuffle:bool = False, key = None) -> Float[Array, '...']:
+    num_samples = h5_dataset.shape[0] - lagtime
+    idxs = jnp.arange(num_samples)
+    if shuffle:
+        idxs = jax.random.permutation(key, idxs)
+    for i in range(num_samples // batch_size):
+        batch_idxs = idxs[batch_size*i:batch_size*(i+1)]
+        yield jnp.asarray(h5_dataset[batch_idxs]), jnp.asarray(h5_dataset[batch_idxs + lagtime])
+
+def standardize_distances(distances: Float[np.ndarray, 'n d']) -> Float[np.ndarray, 'n d']:
+    distances -= distances.mean(axis=0)
+    distances /= distances.std(axis=0)
+    return distances        
 
 def heavy_atom_distance_series(toplogy: str, trajectory: str, standardize:bool = True) -> tuple[Float[np.ndarray, 'a ts 3'], Float[np.ndarray, '6']]:
     u = mda.Universe(toplogy, trajectory)
