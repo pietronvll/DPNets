@@ -1,6 +1,7 @@
 einops==0.6.0
 flax==0.6.7
 h5py==3.8.0
+--find-links https://storage.googleapis.com/jax-releases/jax_cuda_releases.html
 jax[cuda]==0.4.6
 jaxtyping==0.2.9
 jraph==0.0.6.dev0
