@@ -112,3 +112,7 @@ def estimate_pad_budget(timeseries: Array, cutoff: float, box: Array, batch_size
         n_edge = next_multiple_of_64(avg_num_edges * batch_size),
         n_graph = batch_size
     )
+
+def unbatch_in_out(graphs_batch: jraph.GraphsTuple) -> tuple[jraph.GraphsTuple, jraph.GraphsTuple]:
+    """Unbatch a GraphsTuple into a tuple of GraphsTuple."""
+    pass
