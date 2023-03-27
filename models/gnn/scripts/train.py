@@ -1,89 +1,74 @@
 import os
-from types import SimpleNamespace
+import wandb
 from koopnet.io import load_json
-from koopnet.feature_learning import VN_relaxation, VAMP_score
-import models.gnn.utils.nets
-from models.gnn.utils.typing import TrainingState
-from models.gnn.utils.io import mdanalysis_dataloader, heavy_atom_distance_series, save_model
-
-from jaxtyping import Float, Array
-import jax.numpy as jnp
-import jax
+from koopnet.typing import JsonObj
+from koopnet.feature_learning import reVAMP, VAMP_2
+from models.gnn.utils.nets import GraphNet
+from models.gnn.utils.io import trajectory_to_graphs_list, graph_batcher, unbatch_in_out
+from flax.training.train_state import TrainState
 import optax
-from datetime import datetime
-import tensorflow as tf
+import jax
+import jax.numpy as jnp
+import jraph
+import logging
 
-def training_loop(configs:SimpleNamespace, base_path:str) -> hk.Params:
-    feature_map = hk.without_apply_rng(hk.transform(lambda x: models.gnn.utils.nets.net(x, configs)))
-    optimizer = optax.adam(learning_rate=configs.opt.learning_rate)
-    distances = heavy_atom_distance_series(configs.data.topology, configs.data.trajectory, standardize = configs.data.standardize)
+def loop(configs: JsonObj):
+    graph_list = trajectory_to_graphs_list(configs.data.topology, configs.data.trajectory, configs.data.cutoff)
+    key = jax.random.PRNGKey(configs.training.PRNG_seed)
+    key, subkey = jax.random.split(key)
+    net = GraphNet(configs.network.embedding_dim, configs.network.latent_dims)
+    print(net.tabulate(key, graph_list[0]))
+    variables = net.init(key, graph_list[0])
+    tx = optax.adam(learning_rate=configs.opt.learning_rate)
+    state = TrainState.create(apply_fn=net.apply, params=variables['params'], tx=tx)
 
     @jax.jit
-    def cov(params:hk.Params, X: Float[Array, 'n d'], Y: Float[Array, 'n d']) -> Float[Array, 'd d']:
-        _num_data = float(X.shape[0])
-        phi_X = feature_map.apply(params, X)
-        phi_Y = feature_map.apply(params, Y)
-        return jax.lax.reciprocal(_num_data)*jnp.dot(phi_X.T, phi_Y)
+    def step(state: TrainState, batch: jraph.GraphsTuple) -> tuple[float, TrainState]:
+        #TO DO
+        n_graph = batch.n_graph - jraph.get_number_of_padding_with_graphs_graphs(batch)        
+        def loss_fn(params: dict):     
+            featurized_graph = state.apply_fn({'params': params}, batch)
+            pass
 
-    @jax.jit
-    def loss_fn(params:hk.Params, input_data: Float[Array, 'n d'], output_data: Float[Array, 'n d']) -> Float:
-        input_covariance = cov(params, input_data, input_data)
-        output_covariance = cov(params, output_data, output_data)
-        cross_covariance = cov(params, input_data, output_data)
-        return VN_relaxation(input_covariance, output_covariance, cross_covariance, vn_reg = configs.opt.reg)
+        value, grads = jax.value_and_grad(loss_fn)(state.params)
+        state = state.apply_gradients(grads=grads)
+        return value, state
     
-    @jax.jit
-    def update(state: TrainingState, input_data: Float[Array, 'n d'], output_data: Float[Array, 'n d']) -> TrainingState:
-        """Learning rule (stochastic gradient descent)."""
-        loss_value, grads = jax.value_and_grad(loss_fn)(state.params, input_data, output_data)
-        updates, opt_state = optimizer.update(grads, state.opt_state)
-        params = optax.apply_updates(state.params, updates)
-        return loss_value, TrainingState(params, opt_state)
-
-    @jax.jit
-    def evaluate(state: TrainingState, input_data: Float[Array, 'n d'], output_data: Float[Array, 'n d']) -> Float:
-        input_covariance = cov(state.params, input_data, input_data)
-        output_covariance = cov(state.params, output_data, output_data)
-        cross_covariance = cov(state.params, input_data, output_data)
-        bare_reVAMP = VN_relaxation(input_covariance, output_covariance, cross_covariance, vn_reg = 0.0)
-        VAMP = VAMP_score(input_covariance, output_covariance, cross_covariance, strategy='pinv')
-        return bare_reVAMP, VAMP
-
-    initial_params = feature_map.init(jax.random.PRNGKey(seed=0), jnp.empty(distances.shape[1:],))
-    initial_opt_state = optimizer.init(initial_params)
-    state = TrainingState(initial_params, initial_opt_state)
-    processed_frames = 0
-    key = jax.random.PRNGKey(seed = configs.data.prng_seed)
-    # Training & evaluation loop.
-    print("Starting training loop...")
-    batch_idx = 0
-
-    VAMP_writer = tf.summary.create_file_writer(base_path + "/VAMP")
-    reVAMP_writer = tf.summary.create_file_writer(base_path + "/reVAMP")
-    bare_reVAMP_writer = tf.summary.create_file_writer(base_path + "/bare_reVAMP")
+    def evaluate(state: TrainState, batch: tuple, test_batch: tuple):
+        #TO DO
+        pass
 
     for epoch in range(configs.training.epochs):
-        key, _k = jax.random.split(key)
-        dataset = mdanalysis_dataloader(distances, configs.data.batch_size, configs.data.lagtime, shuffle = configs.data.shuffle, key=_k)
-        for (X, Y) in dataset:
-            batch_idx += 1
-            reVAMP, state = update(state, X, Y)
-            processed_frames += X.shape[0]
-            if batch_idx%configs.training.log_every == 0:
-                bare_reVAMP, VAMP = evaluate(state, X, Y)
-                print(f"Epoch[{epoch}/{configs.training.epochs}], Frames:{processed_frames:.2e}: reVAMP {-1.0*bare_reVAMP.item():.3f} \t VAMP {-1.0*VAMP.item():.3f}")
-                with VAMP_writer.as_default():
-                    tf.summary.scalar("score", -1.0*VAMP.item(), step=processed_frames)
-                with reVAMP_writer.as_default():
-                    tf.summary.scalar("score", -1.0*reVAMP.item(), step=processed_frames)
-                with bare_reVAMP_writer.as_default():
-                    tf.summary.scalar("score", -1.0*bare_reVAMP.item(), step=processed_frames)
-    return state.params
+        key, subkey = jax.random.split(key)
+        batch_iterator = graph_batcher(
+            graph_list, 
+            configs.training.batch_size, 
+            lagtime = configs.data.lagtime, 
+            shuffle = configs.training.shuffle, 
+            key = subkey
+        )
+        for batch in batch_iterator:
+            train_loss, state = step(state, batch)      
+            if state.step%configs.training.log_every == 0:
+                #TO DO: Add train-test splits
+                test_batch = (data.test[batch_idxs], data.test[batch_idxs + configs.training.lagtime])
+                train_VAMP, test_VAMP, test_loss = evaluate(state, batch, test_batch)
+                print(f"{state.step}: reVAMP {-test_loss:.3f} \t VAMP_2 {-test_VAMP:.3f}")
+                wandb.log({
+                    'train_loss': -train_loss, 
+                    'test_loss': -test_loss, 
+                    'train_VAMP': -train_VAMP, 
+                    'test_VAMP': -test_VAMP
+                }, step=state.step)
+    return state
 
 if __name__ == '__main__':
-    cfg_path = os.path.join(os.path.dirname(__file__), 'configs.json')
-    configs = load_json(cfg_path)
-    timestamp = datetime.now().strftime("%H%M_%-d%b%-y")
-    base_path = os.path.join(os.path.dirname(__file__), "runs/", timestamp)
-    params = training_loop(configs, base_path)
-    save_model(params, configs, models.gnn.utils.nets, base_path)
+    model_path, _ = os.path.split(os.path.dirname(__file__))  
+    configs = load_json(os.path.join(model_path, 'configs.json'))
+    numeric_level = getattr(logging, configs.misc.logging_level.upper(), None)
+    if not isinstance(numeric_level, int):
+        raise ValueError('Invalid log level: %s' % configs.misc.logging_level.upper())
+    logging.basicConfig(level=numeric_level)
+    wandb.init(project=configs.project_name, config=configs.to_dict(), entity='csml')
+    loop(configs)
+    wandb.finish()
