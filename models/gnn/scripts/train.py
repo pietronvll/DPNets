@@ -9,9 +9,7 @@ from models.gnn.utils.io import mdanalysis_dataloader, heavy_atom_distance_serie
 from jaxtyping import Float, Array
 import jax.numpy as jnp
 import jax
-import haiku as hk
 import optax
-import numpy as np
 from datetime import datetime
 import tensorflow as tf
 
