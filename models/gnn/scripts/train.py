@@ -4,11 +4,12 @@ from koopnet.io import load_json
 from koopnet.typing import JsonObj
 from koopnet.feature_learning import reVAMP, VAMP_2
 from models.gnn.utils.nets import GraphNet
-from models.gnn.utils.io import trajectory_to_graphs_list, graph_batcher, unbatch_in_out
+from models.gnn.utils.io import trajectory_to_graphs_list, graph_batcher, unbatch_nodes
+from models.gnn.utils.kernels import gaussian_gram_matrix_segmented
+from models.gnn.utils.typing import SegmentedArray
 from flax.training.train_state import TrainState
 import optax
 import jax
-import jax.numpy as jnp
 import jraph
 import logging
 
@@ -22,21 +23,40 @@ def loop(configs: JsonObj):
     tx = optax.adam(learning_rate=configs.opt.learning_rate)
     state = TrainState.create(apply_fn=net.apply, params=variables['params'], tx=tx)
 
+    def MMD_kernel(X:SegmentedArray, Y:SegmentedArray):
+        K = gaussian_gram_matrix_segmented(
+            configs.kernel.lengthscale, 
+            X.features, 
+            Y.features, 
+            X.segments, 
+            Y.segments,
+            X.weights,
+            Y.weights
+        )
+        return K
+
     @jax.jit
     def step(state: TrainState, batch: jraph.GraphsTuple) -> tuple[float, TrainState]:
-        #TO DO
-        n_graph = batch.n_graph - jraph.get_number_of_padding_with_graphs_graphs(batch)        
-        def loss_fn(params: dict):     
+        def loss_fn(params: dict):
+            #Gaussian MMD     
             featurized_graph = state.apply_fn({'params': params}, batch)
-            pass
+            ins, outs = unbatch_nodes(featurized_graph)
+            in_K = MMD_kernel(ins, ins)
+            out_K = MMD_kernel(outs, outs)
+            cross_K = MMD_kernel(ins, outs)
+            return reVAMP(in_K, out_K, cross_K, vn_reg = configs.training.von_neumann_reg)
 
         value, grads = jax.value_and_grad(loss_fn)(state.params)
         state = state.apply_gradients(grads=grads)
         return value, state
     
-    def evaluate(state: TrainState, batch: tuple, test_batch: tuple):
-        #TO DO
-        pass
+    def evaluate(state: TrainState, batch: jraph.GraphsTuple) -> float:
+        featurized_graph = state.apply_fn({'params': state.params}, batch)
+        ins, outs = unbatch_nodes(featurized_graph)
+        in_K = MMD_kernel(ins, ins)
+        out_K = MMD_kernel(outs, outs)
+        cross_K = MMD_kernel(ins, outs)
+        return VAMP_2(in_K, out_K, cross_K, strategy='pinv')
 
     for epoch in range(configs.training.epochs):
         key, subkey = jax.random.split(key)
@@ -51,14 +71,11 @@ def loop(configs: JsonObj):
             train_loss, state = step(state, batch)      
             if state.step%configs.training.log_every == 0:
                 #TO DO: Add train-test splits
-                test_batch = (data.test[batch_idxs], data.test[batch_idxs + configs.training.lagtime])
-                train_VAMP, test_VAMP, test_loss = evaluate(state, batch, test_batch)
-                print(f"{state.step}: reVAMP {-test_loss:.3f} \t VAMP_2 {-test_VAMP:.3f}")
+                train_VAMP = evaluate(state, batch)
+                print(f"{state.step}: reVAMP {-train_loss:.3f} \t VAMP_2 {-train_VAMP:.3f}")
                 wandb.log({
                     'train_loss': -train_loss, 
-                    'test_loss': -test_loss, 
                     'train_VAMP': -train_VAMP, 
-                    'test_VAMP': -test_VAMP
                 }, step=state.step)
     return state
 

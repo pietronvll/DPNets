@@ -2,6 +2,7 @@ from typing import Optional
 import jax.numpy as jnp
 import jax
 from jaxtyping import Float, Array
+from einops import einsum
 
 @jax.jit
 def balanced_1D_wasserstein(
@@ -40,3 +41,50 @@ def general_1D_wasserstein(
     bin_idxs_2 = jnp.digitize(cum_weights, cumsum_2, right=True)
     norms = jnp.diff(cum_weights, prepend=0.0)
     return jnp.sum(norms*jnp.abs(sorted_1[bin_idxs_1] - sorted_2[bin_idxs_2])**p)**(1.0/p)
+
+@jax.jit
+def gaussian_MMD(
+    centers_1: Float[Array, "n d"],
+    centers_2: Float[Array, "m d"],
+    weights_1: Float[Array, "n"],
+    weights_2: Float[Array, "m"],
+    lengthscale: float = 1.0,
+) -> float:
+    """
+    Computes the Gaussian MMD between two distributions.
+    """
+    
+    gram_matrix = gaussian_gram_matrix(lengthscale, centers_1, centers_2)
+    return einsum(weights_1, weights_2, gram_matrix, "n, m, nm ->")
+
+def gaussian_kernel_fn(lengthscale: float, x: Float[Array, "1 d"], y: Float[Array, "1 d"]) -> float:
+    return jnp.exp(-jnp.linalg.norm(x - y)**2/(2*lengthscale**2))
+
+def weighted_gaussian_kernel_fn(lengthscale: float, x: Float[Array, "1 d"], y: Float[Array, "1 d"], w_x: float, w_y) -> float:
+    return w_x*w_y*gaussian_kernel_fn(lengthscale, x, y)
+
+@jax.jit
+def gaussian_gram_matrix(lengthscale: float, x: Float[Array, "n d"], y: Float[Array, "m d"]) -> Float[Array, "n m"]:
+    """
+    Computes the Gaussian kernel between two sets of points.
+    """
+    k_y = jax.vmap(gaussian_kernel_fn, in_axes=(None, None, 0))
+    k_xy = jax.vmap(k_y, in_axes=(None, 0, None))
+    return k_xy(lengthscale, x, y)
+
+@jax.jit
+def gaussian_gram_matrix_segmented(
+        lengthscale: float, 
+        x: Float[Array, "tn d"], 
+        y: Float[Array, "qm d"],
+        w_x: Float[Array, "tn"],
+        w_y: Float[Array, "qm"], 
+        segments_x: Float[Array, "tn"],
+        segments_y: Float[Array, "qm"]
+    ) -> Float[Array, "t q"]:
+    k_y = jax.vmap(weighted_gaussian_kernel_fn, in_axes=(None, None, 0, None, 0))
+    def k_y_segmented (lengthscale, x, y, w_x, w_y): 
+        return jax.ops.segment_sum(k_y(lengthscale, x, y, w_x, w_y), segments_y)
+    k_xy = jax.vmap(k_y_segmented, in_axes=(None, 0, None, 0, None))
+    result = jax.ops.segment_sum(k_xy(lengthscale, x, y, w_x, w_y), segments_x)
+    return result

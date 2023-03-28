@@ -2,14 +2,15 @@ import functools
 from typing import Optional, Iterable
 from multiprocessing.pool import Pool
 
-from jaxtyping import Array
+from jaxtyping import Float, Array
 
 import jax
+import jax.numpy as jnp
 from jax._src.prng import PRNGKeyArray
 import numpy as np
 import jraph
 import MDAnalysis as mda
-from models.gnn.utils.typing import GraphSize
+from models.gnn.utils.typing import GraphSize, SegmentedArray
 import logging
 from tqdm import tqdm
 
@@ -120,3 +121,16 @@ def unbatch_in_out(graphs_batch: jraph.GraphsTuple) -> tuple[jraph.GraphsTuple, 
     in_graphs = jraph.batch_np([g for (i, g) in enumerate(graph_list) if i % 2 == 0])
     out_graphs = jraph.batch_np([g for (i, g) in enumerate(graph_list) if i % 2 == 1])
     return in_graphs, out_graphs
+
+def unbatch_nodes(graphs_batch: jraph.GraphsTuple, weights: Optional[Float[Array, "n_node"]] = None) -> tuple[SegmentedArray, SegmentedArray]:
+    """Unbatch a GraphsTuple into a tuple of Segmented Arrays corresponding to even and odd-indexed graphs (input-output pairs)."""
+    gr = jraph.unpad_with_graphs(graphs_batch)
+    n_graphs = graph_size(gr).n_graph
+    node_segments = jnp.repeat(jnp.arange(n_graphs), gr.n_node, axis=0)
+    if weights is None:
+        weights = jnp.repeat(gr.n_node**-1.0, gr.n_node, axis=0)
+    even_mask = (node_segments % 2 == 0)
+    odd_mask = (node_segments % 2 == 1)
+    even_idxs = SegmentedArray(gr.nodes[even_mask], node_segments[even_mask]//2, weights[even_mask])
+    odd_idxs = SegmentedArray(gr.nodes[odd_mask], (node_segments[odd_mask] - 1)//2, weights[odd_mask])
+    return even_idxs, odd_idxs

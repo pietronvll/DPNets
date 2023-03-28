@@ -2,18 +2,8 @@ from types import SimpleNamespace
 from koopnet.typing import JsonObj
 import json
 import h5py
-import haiku as hk
-import pickle
 import jax.numpy as jnp
 import jax
-
-def save_haiku_checkpoint(params:hk.Params, path:str):
-    with open(path, 'wb') as fp:
-        pickle.dump(params, fp)
-
-def load_haiku_checkpoint(path:str) -> hk.Params:
-    with open(path, 'rb') as fp:
-        return pickle.load(fp)
 
 def load_h5(path: str, backend: str = 'numpy') -> SimpleNamespace:
     "A simple utility to parse h5 files to Python objects accessible via dot notation"
