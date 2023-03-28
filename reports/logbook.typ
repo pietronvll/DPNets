@@ -16,11 +16,26 @@
 #show link: underline
 
 
-#date(27, "Mar", 23) Today I'll switch the logbook to _Typst_.\ Tested and added most of the batching utilities to the code, now working on the training loop. A list of missing functionalities so far:
+#date(2, "Feb", 23)
+Some useful notes to implement the Koopman estimators.\
+_*Reduced rank regression (primal)*_\
+The reduced rank estimator in the primal formulation is $G_(gamma) := C_(gamma)^(-1/2) [|C_(gamma)^(-1/2)C_("XY")|]_r$. We now let $B:= C_(gamma)^(-1/2)C_("XY") = tilde(U)Sigma tilde(V)^(top)$, and
+$ B B^(top) = C_(gamma)^(-1/2)C_("XY")C_("YX")C_(gamma)^(-1/2) = tilde(U)Sigma^(2) tilde(U)^(top). $
+Now, we let $U := C_(gamma)^(-1/2)tilde(U)$, so that the eigenvalue equation above is equivalent to:
+$ C_("XY")C_("YX")u_(i) = sigma_(i)^(2)C_(gamma)u_(i) $
+where $u_(i)$ is the $i$-th column of $U$. Since $tilde(u)_(i)^(top)tilde(u)_(j) = delta_(i j)$, *it follows that the columns of* $U$ *should be normalized as* $u_(i)^(top)C_(gamma)u_(j) = delta_(i j)$. Finally, the following set of equalities $tilde(V)^(top) = Sigma^(-1)tilde(U)^(top)B = Sigma^(-1)U^(top)C_(gamma)^(1/2)B = Sigma^(-1)U^(top)C_("XY")$ yields immediately:
+$ G_(gamma) = U U^(top)C_("XY"). $\
+_*Spectral regularization (primal)*_\
+Let $C_("X") = tilde(U)Lambda tilde(U)^(top)$ be the eigenvalue decomposition of $C_("X")$ and  $q:(0 , |C_("X")| ] arrow.r RR$ any spectral regularization scheme as defined in @Rosasco2005[Chapter 3]. By defining $U := tilde(U)sqrt(q(Lambda))$, one has
+$ G_q = U U^(top)C_("XY"). $
+
+
+#date(27, "Mar", 23)
+Today I'll switch the logbook to _Typst_.\ Tested and added most of the batching utilities to the code, now working on the training loop. A list of missing functionalities so far:
 + A `train-test-validation` splitting method
 + A proper way to aggregate the node features after the forward pass
     + #link("https://jmlr.csail.mit.edu/papers/volume17/14-510/14-510.pdf")[ Distribution regression]
-    + #link("https://arxiv.org/pdf/2202.03926.pdf")[Sliced Wasserstein distance] (Algorithm 1 and Appendix D)
+    + #link("https://arxiv.org/pdf/2202.03926.pdf")[Sliced Wasserstein distance] @Meunier2022[Algorithm 1 and Appendix D]
     + #link("https://arxiv.org/pdf/1903.11835.pdf")[Graph kernels]
 + A definition for the loss function.
 In our setting we suppose that the GNN maps the set of nodes ${x_i in RR^d : i <= n}$ where $n$ is the number of atoms of the system into latent features ${h_i in RR^q : i <= n}$. The latent features define a discrete probability distribution $HH := sum_(i = 1)^n w_i delta_(h_i)$, where $w_i$ are possibly non-uniform weights. We now introduce two different ways to define a kernel on such objects.\
@@ -35,3 +50,12 @@ The _sliced Wasserstein_ distance corresponds to the usual Wasserstein distance 
 $ d_("W"_p)(PP, QQ):= norm(Phi^("SW"_p)(PP) - Phi^("SW"_p)(QQ))_("L"^(p)_((0,1))), $
 where $Phi^("SW"_p)(PP)$ is the generalised inverse cumulative distribution function, and is the feature map associated with the sliced Wasserstein kernel. By defining as $x_((k))$ and $w_((k))$ the reordered centers and the corresponding weights, respectively, and defining $s_k := sum_(i = 1)^k w_((i))$ and $s_0 := 0$, one has
 $ Phi^("SW"_p)(PP)(t) = {x_((k)) | s_(k-1) < t <= s_(k), k >= 1}. $
+#date(28, "Mar", 23)
+_*Sliced Wasserstein kenels, contd.*_\
+For an empirical distribution supported over $RR^q$, the sliced Wasserstein distance is given by
+$ d_("SW"_p)(PP, QQ):= integral  d_("W"_p)(theta^*_(\# PP), theta^*_(\# QQ)) d theta, $
+where $d theta$ is the uniform measure over the sphere $SS^(q - 1)$ and $theta^*_(\# PP)$ is the one-dimensional push-forward measure for the linear functional $theta^* : RR^q arrow.r RR$ such that $x arrow.r.bar theta^*(x) = angle.l theta, x angle.r$. In practice, the sliced Wasserstein distance is approximated with an empirical average
+$ d_("SW"_p)(PP, QQ) approx 1/J sum_(j = 1)^(J)  d_("W"_p)(theta^*_(j \# PP), theta^*_(j \# QQ)). $
+
+
+#bibliography("bibliography.bib")
