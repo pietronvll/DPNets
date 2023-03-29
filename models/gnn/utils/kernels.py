@@ -3,6 +3,7 @@ import jax.numpy as jnp
 import jax
 from jaxtyping import Float, Array
 from einops import einsum
+from functools import partial
 
 @jax.jit
 def balanced_1D_wasserstein(
@@ -72,7 +73,7 @@ def gaussian_gram_matrix(lengthscale: float, x: Float[Array, "n d"], y: Float[Ar
     k_xy = jax.vmap(k_y, in_axes=(None, 0, None))
     return k_xy(lengthscale, x, y)
 
-@jax.jit
+@partial(jax.jit, static_argnums=(7,8))
 def gaussian_gram_matrix_segmented(
         lengthscale: float, 
         x: Float[Array, "tn d"], 
@@ -80,11 +81,13 @@ def gaussian_gram_matrix_segmented(
         w_x: Float[Array, "tn"],
         w_y: Float[Array, "qm"], 
         segments_x: Float[Array, "tn"],
-        segments_y: Float[Array, "qm"]
+        segments_y: Float[Array, "qm"],
+        num_segments_x: Optional[int] = None,
+        num_segments_y: Optional[int] = None
     ) -> Float[Array, "t q"]:
     k_y = jax.vmap(weighted_gaussian_kernel_fn, in_axes=(None, None, 0, None, 0))
     def k_y_segmented (lengthscale, x, y, w_x, w_y): 
-        return jax.ops.segment_sum(k_y(lengthscale, x, y, w_x, w_y), segments_y)
+        return jax.ops.segment_sum(k_y(lengthscale, x, y, w_x, w_y), segments_y, num_segments=num_segments_x)
     k_xy = jax.vmap(k_y_segmented, in_axes=(None, 0, None, 0, None))
-    result = jax.ops.segment_sum(k_xy(lengthscale, x, y, w_x, w_y), segments_x)
+    result = jax.ops.segment_sum(k_xy(lengthscale, x, y, w_x, w_y), segments_x, num_segments=num_segments_y)
     return result

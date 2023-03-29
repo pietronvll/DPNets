@@ -10,20 +10,26 @@ from models.gnn.utils.typing import SegmentedArray
 from flax.training.train_state import TrainState
 import optax
 import jax
+import jax.numpy as jnp
 import jraph
 import logging
 
 def loop(configs: JsonObj):
-    graph_list = trajectory_to_graphs_list(configs.data.topology, configs.data.trajectory, configs.data.cutoff)
+    graph_list = trajectory_to_graphs_list(configs.data.topology, configs.data.trajectory, configs.data.cutoff, stop = 10000)
     key = jax.random.PRNGKey(configs.training.PRNG_seed)
     key, subkey = jax.random.split(key)
     net = GraphNet(configs.network.embedding_dim, configs.network.latent_dims)
+    logging.info("Created model")
+    apply_fn = jax.jit(net.apply)
+    logging.info("Jitted apply function")
     print(net.tabulate(key, graph_list[0]))
     variables = net.init(key, graph_list[0])
     tx = optax.adam(learning_rate=configs.opt.learning_rate)
-    state = TrainState.create(apply_fn=net.apply, params=variables['params'], tx=tx)
+    state = TrainState.create(apply_fn=apply_fn, params=variables['params'], tx=tx)
 
     def MMD_kernel(X:SegmentedArray, Y:SegmentedArray):
+        num_segments_x = jnp.max(X.segments) + 1
+        num_segments_y = jnp.max(Y.segments) + 1
         K = gaussian_gram_matrix_segmented(
             configs.kernel.lengthscale, 
             X.features, 
@@ -31,11 +37,12 @@ def loop(configs: JsonObj):
             X.segments, 
             Y.segments,
             X.weights,
-            Y.weights
+            Y.weights,
+            num_segments_x.item(),
+            num_segments_y.item()
         )
         return K
 
-    @jax.jit
     def step(state: TrainState, batch: jraph.GraphsTuple) -> tuple[float, TrainState]:
         def loss_fn(params: dict):
             #Gaussian MMD     
@@ -57,7 +64,7 @@ def loop(configs: JsonObj):
         out_K = MMD_kernel(outs, outs)
         cross_K = MMD_kernel(ins, outs)
         return VAMP_2(in_K, out_K, cross_K, strategy='pinv')
-
+    logging.info("Starting training")
     for epoch in range(configs.training.epochs):
         key, subkey = jax.random.split(key)
         batch_iterator = graph_batcher(
@@ -67,6 +74,7 @@ def loop(configs: JsonObj):
             shuffle = configs.training.shuffle, 
             key = subkey
         )
+        logging.info(f"Created batch iterato. Starting epoch {epoch}.")
         for batch in batch_iterator:
             train_loss, state = step(state, batch)      
             if state.step%configs.training.log_every == 0:

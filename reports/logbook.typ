@@ -56,6 +56,8 @@ For an empirical distribution supported over $RR^q$, the sliced Wasserstein dist
 $ d_("SW"_p)(PP, QQ):= integral  d_("W"_p)(theta^*_(\# PP), theta^*_(\# QQ)) d theta, $
 where $d theta$ is the uniform measure over the sphere $SS^(q - 1)$ and $theta^*_(\# PP)$ is the one-dimensional push-forward measure for the linear functional $theta^* : RR^q arrow.r RR$ such that $x arrow.r.bar theta^*(x) = angle.l theta, x angle.r$. In practice, the sliced Wasserstein distance is approximated with an empirical average
 $ d_("SW"_p)(PP, QQ) approx 1/J sum_(j = 1)^(J)  d_("W"_p)(theta^*_(j \# PP), theta^*_(j \# QQ)). $
+#date(29, "Mar", 23)
+Today's task is to check the code and try run a training loop.
 
 
 #bibliography("bibliography.bib")
