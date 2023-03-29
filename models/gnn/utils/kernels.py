@@ -4,6 +4,7 @@ import jax
 from jaxtyping import Float, Array
 from einops import einsum
 from functools import partial
+import jraph
 
 @jax.jit
 def balanced_1D_wasserstein(
@@ -91,3 +92,14 @@ def gaussian_gram_matrix_segmented(
     k_xy = jax.vmap(k_y_segmented, in_axes=(None, 0, None, 0, None))
     result = jax.ops.segment_sum(k_xy(lengthscale, x, y, w_x, w_y), segments_x, num_segments=num_segments_y)
     return result
+
+def linear_MMD(graphs: jraph.GraphsTuple) -> Float[Array, "n_graphs d"]:
+    nodes_mask = jraph.get_node_padding_mask(graphs).astype(jnp.float32)
+    weights = jnp.repeat(graphs.n_node**-1.0, graphs.n_node, axis=0)
+    nodes = graphs.nodes*nodes_mask[:, None]*weights[:, None]
+    n_graphs = graphs.n_node.shape[0]
+    n_padding_graphs = jraph.get_number_of_padding_with_graphs_graphs(graphs)
+    node_segments = jnp.repeat(jnp.arange(n_graphs), graphs.n_node, axis=0)
+    summed_features = jax.ops.segment_sum(nodes, node_segments, num_segments=n_graphs)
+    summed_features = summed_features[:-n_padding_graphs]
+    return summed_features[::2], summed_features[1::2]

@@ -4,9 +4,8 @@ from koopnet.io import load_json
 from koopnet.typing import JsonObj
 from koopnet.feature_learning import reVAMP, VAMP_2
 from models.gnn.utils.nets import GraphNet
-from models.gnn.utils.io import trajectory_to_graphs_list, graph_batcher, unbatch_nodes
-from models.gnn.utils.kernels import gaussian_gram_matrix_segmented
-from models.gnn.utils.typing import SegmentedArray
+from models.gnn.utils.io import trajectory_to_graphs_list, graph_batcher
+from models.gnn.utils.kernels import linear_MMD
 from flax.training.train_state import TrainState
 import optax
 import jax
@@ -15,7 +14,7 @@ import jraph
 import logging
 
 def loop(configs: JsonObj):
-    graph_list = trajectory_to_graphs_list(configs.data.topology, configs.data.trajectory, configs.data.cutoff, stop = 10000)
+    graph_list = trajectory_to_graphs_list(configs.data.topology, configs.data.trajectory, configs.data.cutoff)
     key = jax.random.PRNGKey(configs.training.PRNG_seed)
     key, subkey = jax.random.split(key)
     net = GraphNet(configs.network.embedding_dim, configs.network.latent_dims)
@@ -27,31 +26,25 @@ def loop(configs: JsonObj):
     tx = optax.adam(learning_rate=configs.opt.learning_rate)
     state = TrainState.create(apply_fn=apply_fn, params=variables['params'], tx=tx)
 
-    def MMD_kernel(X:SegmentedArray, Y:SegmentedArray):
-        num_segments_x = jnp.max(X.segments) + 1
-        num_segments_y = jnp.max(Y.segments) + 1
-        K = gaussian_gram_matrix_segmented(
-            configs.kernel.lengthscale, 
-            X.features, 
-            Y.features, 
-            X.segments, 
-            Y.segments,
-            X.weights,
-            Y.weights,
-            num_segments_x.item(),
-            num_segments_y.item()
-        )
-        return K
+    @jax.jit
+    def covs_fn(batch: tuple) -> tuple:
+        phi_X, phi_Y = batch
+        n_X = jax.lax.rsqrt(float(phi_X.shape[0]))
+        n_Y = jax.lax.rsqrt(float(phi_Y.shape[0]))
+        phi_X = n_X*phi_X
+        phi_Y = n_Y*phi_Y
+        in_cov = jnp.dot(phi_X.T, phi_X)
+        out_cov = jnp.dot(phi_Y.T, phi_Y)
+        cross_cov = jnp.dot(phi_X.T, phi_Y)
+        return in_cov, out_cov, cross_cov
 
     def step(state: TrainState, batch: jraph.GraphsTuple) -> tuple[float, TrainState]:
         def loss_fn(params: dict):
             #Gaussian MMD     
             featurized_graph = state.apply_fn({'params': params}, batch)
-            ins, outs = unbatch_nodes(featurized_graph)
-            in_K = MMD_kernel(ins, ins)
-            out_K = MMD_kernel(outs, outs)
-            cross_K = MMD_kernel(ins, outs)
-            return reVAMP(in_K, out_K, cross_K, vn_reg = configs.training.von_neumann_reg)
+            batch_features = linear_MMD(featurized_graph)
+            in_cov, out_cov, cross_cov = covs_fn(batch_features)
+            return reVAMP(in_cov, out_cov, cross_cov, vn_reg = configs.training.von_neumann_reg)
 
         value, grads = jax.value_and_grad(loss_fn)(state.params)
         state = state.apply_gradients(grads=grads)
@@ -59,11 +52,9 @@ def loop(configs: JsonObj):
     
     def evaluate(state: TrainState, batch: jraph.GraphsTuple) -> float:
         featurized_graph = state.apply_fn({'params': state.params}, batch)
-        ins, outs = unbatch_nodes(featurized_graph)
-        in_K = MMD_kernel(ins, ins)
-        out_K = MMD_kernel(outs, outs)
-        cross_K = MMD_kernel(ins, outs)
-        return VAMP_2(in_K, out_K, cross_K, strategy='pinv')
+        batch_features = linear_MMD(featurized_graph)
+        in_cov, out_cov, cross_cov = covs_fn(batch_features)
+        return VAMP_2(in_cov, out_cov, cross_cov, strategy='pinv')
     logging.info("Starting training")
     for epoch in range(configs.training.epochs):
         key, subkey = jax.random.split(key)
