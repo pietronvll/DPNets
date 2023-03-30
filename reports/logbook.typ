@@ -58,6 +58,18 @@ where $d theta$ is the uniform measure over the sphere $SS^(q - 1)$ and $theta^*
 $ d_("SW"_p)(PP, QQ) approx 1/J sum_(j = 1)^(J)  d_("W"_p)(theta^*_(j \# PP), theta^*_(j \# QQ)). $
 #date(29, "Mar", 23)
 Today's task is to check the code and try run a training loop.
-
+#date(30, "Mar", 23)
+Yesterday I have corrected some bugs and implemented the MMD with linear kernel as baseline. Some problems so far:
++ Within `JAX` constraints and `jraph`'s interface is a bit hard to compile the `reVAMP` score. So for the moment everything is uncompiled. Possibly moving to `torch` could simplify stuff.
++ The training loop starts but:
+  - I can handle only small batch sizes `batch_size = 128` at best.
+  - The gradients shoot to `nan` randomly and break the loop.
+  - The training stucks
+  - Many hyperparameters to tune:
+    + GNN architecture
+    + `batch_size`
+    + Cutoff radius for the graph. According to Luigi, a sensible interval is `cutoff` $in (2 angstrom, 5 angstrom)$
+    + Lagtime
+    + Von Neumann regularization strength for the `reVAMP` score.
 
 #bibliography("bibliography.bib")
