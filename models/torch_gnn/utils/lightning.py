@@ -25,10 +25,11 @@ class reVAMP(pl.LightningModule):
 
         phi_X = phi[::2]
         phi_Y = phi[1::2]
-
-        crossK = gaussian_mean_embedding_kernel(phi_X, phi_Y)*(batch_size**-1.)
-        inK = gaussian_mean_embedding_kernel(phi_X, phi_X)*(batch_size**-1.)
-        outK = gaussian_mean_embedding_kernel(phi_Y, phi_Y)*(batch_size**-1.)
+        
+        normK = (batch_size/2.0)**-1 
+        crossK = normK*gaussian_mean_embedding_kernel(phi_X, phi_Y, sigma=self.configs.kernel.sigma)
+        inK = normK*gaussian_mean_embedding_kernel(phi_X, phi_X, sigma=self.configs.kernel.sigma)
+        outK = normK*gaussian_mean_embedding_kernel(phi_Y, phi_Y, sigma=self.configs.kernel.sigma)
         
         revamp =  reVAMP_score(inK, outK, crossK)
         if batch_idx%self.configs.training.log_every == 0:
