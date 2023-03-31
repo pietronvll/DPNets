@@ -60,9 +60,9 @@ def reVAMP_score(
     vn_reg: float = 1.0
     ) -> Float:
     in_vals = torch.linalg.eigvalsh(in_K)
-    in_vals.clamp_(min=0)
+    in_vals = in_vals.clamp(min=0)
     out_vals = torch.linalg.eigvalsh(out_K)
-    out_vals.clamp_(min=0)
+    out_vals = out_vals.clamp(min=0)
     
     obj = (fro_norm(cross_K)**2)/(in_vals.max()*out_vals.max())
     reg = vn_reg*(von_neumann_entropy(in_vals) + von_neumann_entropy(out_vals))

@@ -9,19 +9,30 @@ from koopnet.typing import JsonObj
 import logging
 from schnetpack.data import ASEAtomsData
 
-def trajectory_to_ase_atoms(configs:JsonObj, data_path:str):
+def trajectory_to_ase_atoms(configs:JsonObj, data_path:str, heavy_only:bool=True):
     topology = configs.data.topology
     trajectory = configs.data.trajectory
     traj_name = os.path.split(trajectory)[-1].split('.')[0]
     u = mda.Universe(topology, trajectory)
     atoms_list = []
     for ts in tqdm(u.trajectory, total=len(u.trajectory), desc=f"Parsing DCD file to ASE atoms"):
+        
+        element_list = u.atoms.elements
+        positions = ts.positions
+        masses = u.atoms.masses
+        
+        if heavy_only:
+            heavy_list = element_list != 'H'
+            element_list = element_list[heavy_list]
+            positions = positions[heavy_list]
+            masses = masses[heavy_list]
+
         atoms = Atoms(
-            Formula().from_list(u.atoms.elements),
-            positions=ts.positions,
+            Formula().from_list(element_list),
+            positions=positions,
             cell = ts.dimensions[:3],
             pbc = True,
-            masses = u.atoms.masses   
+            masses = masses  
         )
         atoms_list.append(atoms)
     ase_db = ASEAtomsData.create(os.path.join(data_path, f'{traj_name}.db'), distance_unit='Ang', property_unit_dict = {})

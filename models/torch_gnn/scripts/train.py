@@ -14,7 +14,7 @@ def loop(configs: JsonObj, db_path: os.PathLike):
     dataset = schnetpack.data.ASEAtomsData(str(db_path), transforms=in_transforms)
     logging.info(f"Loaded {len(dataset)} frames from {db_path}.")
     batch_sampler = TimeLaggedSampler(dataset, batch_size = configs.training.batch_size, lagtime = configs.data.lagtime, shuffle = configs.training.shuffle)
-    dataloader = schnetpack.data.AtomsLoader(dataset, batch_sampler=batch_sampler)
+    dataloader = schnetpack.data.AtomsLoader(dataset, batch_sampler=batch_sampler, num_workers=8, persistent_workers=True)
     #Optimizer
     optimizer = torch.optim.Adam
     optim_kwargs = {'lr': configs.opt.learning_rate}

@@ -22,7 +22,6 @@ class TimeLaggedSampler(torch.utils.data.Sampler):
             batch_idxs = torch.zeros(self.batch_size*2, dtype=in_idxs.dtype)
             batch_idxs[::2] = in_idxs
             batch_idxs[1::2] = out_idxs
-            print(batch_idxs)
-            yield batch_idxs
+            yield batch_idxs.tolist()
     def __len__(self):
         return self.effective_sample // self.batch_size

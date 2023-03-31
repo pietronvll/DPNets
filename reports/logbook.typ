@@ -72,5 +72,5 @@ Yesterday I have corrected some bugs and implemented the MMD with linear kernel 
     + Lagtime
     + Von Neumann regularization strength for the `reVAMP` score.
 #date(31, "Mar", 23)
-Trying to use SchNetPack and `ASE` to streamlining the gnn training.
+Trying to use `SchNetPack` and `ASE` to streamlining the gnn training. I have succesfully implemented `SchNetPack` to train the GNN. There is a CPU bottleneck in computing the graph on the fly during training. Testing with only heavy atoms.
 #bibliography("bibliography.bib")
