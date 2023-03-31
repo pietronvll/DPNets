@@ -18,6 +18,7 @@ class reVAMP(pl.LightningModule):
         return  self.schnet(inputs)
     
     def training_step(self, batch, batch_idx):
+        
         features = self.schnet(batch)['scalar_representation']
         batch_size = self.configs.training.batch_size
         phi = features.reshape(batch_size, self.n_atoms, -1)
@@ -28,7 +29,7 @@ class reVAMP(pl.LightningModule):
         crossK = gaussian_mean_embedding_kernel(phi_X, phi_Y)*(batch_size**-1.)
         inK = gaussian_mean_embedding_kernel(phi_X, phi_X)*(batch_size**-1.)
         outK = gaussian_mean_embedding_kernel(phi_Y, phi_Y)*(batch_size**-1.)
-
+        
         revamp =  reVAMP_score(inK, outK, crossK)
         if batch_idx%self.configs.training.log_every == 0:
             with torch.no_grad():
