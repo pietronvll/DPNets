@@ -3,7 +3,6 @@ from ase.formula import Formula
 import MDAnalysis as mda
 from tqdm import tqdm
 import os
-import shutil
 from koopnet.io import load_json
 from koopnet.typing import JsonObj
 import logging

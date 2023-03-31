@@ -10,7 +10,7 @@ import torch
 
 def loop(configs: JsonObj, db_path: os.PathLike):
     #Data loading
-    in_transforms = [schnetpack.transform.ASENeighborList(cutoff=configs.data.cutoff), schnetpack.transform.CastTo32()]
+    in_transforms = [schnetpack.transform.CastTo32(), schnetpack.transform.MatScipyNeighborList(cutoff=configs.data.cutoff)]
     dataset = schnetpack.data.ASEAtomsData(str(db_path), transforms=in_transforms)
     logging.info(f"Loaded {len(dataset)} frames from {db_path}.")
     batch_sampler = TimeLaggedSampler(dataset, batch_size = configs.training.batch_size, lagtime = configs.data.lagtime, shuffle = configs.training.shuffle)
@@ -22,7 +22,7 @@ def loop(configs: JsonObj, db_path: os.PathLike):
     n_atoms = dataset[0][schnetpack.properties.n_atoms].item()
     model = reVAMP(configs, n_atoms, optimizer, optim_kargs=optim_kwargs)
     logger = pl.loggers.WandbLogger(project=configs.project_name)
-    trainer = pl.Trainer(accelerator='gpu', logger=logger, max_epochs=configs.training.epochs)
+    trainer = pl.Trainer(accelerator='gpu', logger=logger, max_epochs=configs.training.epochs, log_every_n_steps=configs.training.log_every)
     trainer.fit(model, dataloader)
 
 def check_data_exists(configs: JsonObj, model_path: os.PathLike): 
