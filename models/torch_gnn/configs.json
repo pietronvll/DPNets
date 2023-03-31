@@ -1,0 +1,33 @@
+{
+    "project_name": "SchNet_chignolin",
+    "network": {
+        "n_atom_basis": 32,
+        "n_interactions": 3,
+        "n_rbf": 20
+    },
+    "opt": {
+        "learning_rate": 1e-3,
+        "VAMP_order": 2,
+        "reg": 1e-1
+    },
+    "training": {
+        "log_every": 20,
+        "epochs": 10,
+        "batch_size":128,
+        "shuffle": true,
+        "von_neumann_reg": 1e-3
+    },
+    "data": {
+        "topology": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein.pdb",
+        "trajectory": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein-ALL.dcd",
+        "cutoff": 5.0,
+        "name": "CLN025",
+        "lagtime": 20
+    },
+    "misc": {
+        "logging_level": "WARNING"
+    },
+    "kernel": {
+        "lengthscale": 1.0
+    }
+}

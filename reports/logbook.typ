@@ -71,5 +71,6 @@ Yesterday I have corrected some bugs and implemented the MMD with linear kernel 
     + Cutoff radius for the graph. According to Luigi, a sensible interval is `cutoff` $in (2 angstrom, 5 angstrom)$
     + Lagtime
     + Von Neumann regularization strength for the `reVAMP` score.
-
+#date(31, "Mar", 23)
+Trying to use SchNetPack and `ASE` to streamlining the gnn training.
 #bibliography("bibliography.bib")

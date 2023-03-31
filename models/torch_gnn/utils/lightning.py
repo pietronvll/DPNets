@@ -1,0 +1,43 @@
+from typing import Any
+import pytorch_lightning as pl
+from models.torch_gnn.utils.nets import SchNet
+from models.torch_gnn.utils.misc import median_heuristic, gaussian_mean_embedding_kernel, reVAMP_score, VAMP_2_score
+from koopnet.typing import JsonObj
+import torch
+
+class reVAMP(pl.LightningModule):
+    def __init__(self, configs: JsonObj, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any] = {}):
+        super().__init__()
+        self.schnet = SchNet(configs)
+        self.n_atoms = n_atoms
+        self.configs = configs
+        self.optimizer = optimizer
+        self.optim_kwargs = optim_kargs
+
+    def forward(self, inputs: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+        return self.schnet(inputs)
+    
+    def training_step(self, batch, batch_idx):
+        features = batch['scalar_representation']
+        batch_size = self.configs.training.batch_size
+        phi = features.reshape(batch_size, self.n_atoms, -1)
+
+        phi_X = phi[::2]
+        phi_Y = phi[1::2]
+
+        crossK = gaussian_mean_embedding_kernel(phi_X, phi_Y)*(batch_size**-1.)
+        inK = gaussian_mean_embedding_kernel(phi_X, phi_X)*(batch_size**-1.)
+        outK = gaussian_mean_embedding_kernel(phi_Y, phi_Y)*(batch_size**-1.)
+
+        revamp =  reVAMP_score(inK, outK, crossK)
+        if batch_idx%self.configs.training.log_every == 0:
+            with torch.no_grad():
+                vamp2 = VAMP_2_score(inK, outK, crossK)
+                self.log_dict({'train_vamp2': vamp2, 'train_revamp': revamp})
+        return revamp
+    
+    def configure_optimizers(self):
+        optimizer = self.optimizer(
+            params=self.parameters(), **self.optim_kwargs
+        )
+        return optimizer
