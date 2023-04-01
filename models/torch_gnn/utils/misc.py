@@ -36,7 +36,6 @@ def gaussian_mean_embedding_kernel(x:Float[torch.Tensor, "T n d"], y:Float[torch
     pwise_dist = torch.cdist(x, y, p=2)
     if sigma is None:
         sigma = torch.median(pwise_dist)
-        print(sigma)
     K = torch.exp(-pwise_dist**2 / (2 * sigma**2))
     K = K.reshape(t, n, l, m).sum(axis=(1, 3)) / (n * m)
     return K

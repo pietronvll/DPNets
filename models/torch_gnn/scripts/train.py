@@ -7,6 +7,7 @@ import os
 import logging
 import schnetpack
 import torch
+import wandb
 
 def loop(configs: JsonObj, db_path: os.PathLike):
     #Data loading
@@ -21,8 +22,20 @@ def loop(configs: JsonObj, db_path: os.PathLike):
     #Model
     n_atoms = dataset[0][schnetpack.properties.n_atoms].item()
     model = reVAMP(configs, n_atoms, optimizer, optim_kargs=optim_kwargs)
-    logger = pl.loggers.WandbLogger(project=configs.project_name)
-    trainer = pl.Trainer(accelerator='gpu', logger=logger, max_epochs=configs.training.epochs, log_every_n_steps=configs.training.log_every)
+    logger = pl.loggers.WandbLogger(project=configs.wandb.project_name)
+    ckpt_callback = pl.callbacks.ModelCheckpoint(
+        monitor='train_vamp2', 
+        mode='max', 
+        save_top_k=5, 
+        save_last=True
+    )
+    trainer = pl.Trainer(
+        accelerator='gpu', 
+        logger=logger, 
+        max_epochs=configs.training.epochs, 
+        log_every_n_steps=configs.training.log_every,
+        callbacks=[ckpt_callback]
+        )
     trainer.fit(model, dataloader)
 
 def check_data_exists(configs: JsonObj, model_path: os.PathLike): 
@@ -42,4 +55,6 @@ if __name__ == "__main__":
         raise ValueError('Invalid log level: %s' % configs.misc.logging_level.upper())
     logging.basicConfig(level=numeric_level)
     db_path = check_data_exists(configs, model_path)
+    wandb.init(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     loop(configs, db_path)
+    wandb.finish()
