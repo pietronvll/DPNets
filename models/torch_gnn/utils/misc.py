@@ -7,9 +7,6 @@ def median_heuristic(x, y):
 def fro_norm(M:Float[torch.Tensor, 'd d']) -> Float:
      return torch.linalg.norm(M, ord='fro')
 
-def op_norm(M:Float[torch.Tensor, 'd d']) -> Float:
-     return torch.linalg.norm(M, ord=2)
-
 def inv_sqrt(M:Float[torch.Tensor, 'd d'], epsilon:float=1e-6, strategy:str = 'tikhonov') -> Float[torch.Tensor, 'd d']:
      vals, vecs = torch.linalg.eigh(M)
      if strategy == 'tikhonov':

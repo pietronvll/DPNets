@@ -22,7 +22,7 @@ def loop(configs: JsonObj, db_path: os.PathLike):
     #Model
     n_atoms = dataset[0][schnetpack.properties.n_atoms].item()
     model = reVAMP(configs, n_atoms, optimizer, optim_kargs=optim_kwargs)
-    logger = pl.loggers.WandbLogger(project=configs.wandb.project_name)
+    logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     ckpt_callback = pl.callbacks.ModelCheckpoint(
         monitor='train_vamp2', 
         mode='max', 
@@ -55,6 +55,4 @@ if __name__ == "__main__":
         raise ValueError('Invalid log level: %s' % configs.misc.logging_level.upper())
     logging.basicConfig(level=numeric_level)
     db_path = check_data_exists(configs, model_path)
-    wandb.init(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     loop(configs, db_path)
-    wandb.finish()

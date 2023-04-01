@@ -12,9 +12,9 @@
         "learning_rate": 5e-4
     },
     "training": {
-        "log_every": 100,
+        "log_every": 2,
         "epochs": 15,
-        "batch_size":128,
+        "batch_size":256,
         "shuffle": true,
         "von_neumann_reg": 1e-2
     },
@@ -29,6 +29,6 @@
         "logging_level": "WARNING"
     },
     "kernel": {
-        "sigma": 3.0
+        "sigma": 1.0
     }
 }

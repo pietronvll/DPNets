@@ -31,7 +31,7 @@ class reVAMP(pl.LightningModule):
         inK = normK*gaussian_mean_embedding_kernel(phi_X, phi_X, sigma=self.configs.kernel.sigma)
         outK = normK*gaussian_mean_embedding_kernel(phi_Y, phi_Y, sigma=self.configs.kernel.sigma)
         
-        revamp =  reVAMP_score(inK, outK, crossK)
+        revamp =  reVAMP_score(inK, outK, crossK, vn_reg=self.configs.training.von_neumann_reg)
         if batch_idx%self.configs.training.log_every == 0:
             with torch.no_grad():
                 vamp2 = VAMP_2_score(inK, outK, crossK, strategy='pinv')
