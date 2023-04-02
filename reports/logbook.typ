@@ -72,5 +72,10 @@ Yesterday I have corrected some bugs and implemented the MMD with linear kernel 
     + Lagtime
     + Von Neumann regularization strength for the `reVAMP` score.
 #date(31, "Mar", 23)
-Trying to use `SchNetPack` and `ASE` to streamlining the gnn training. I have succesfully implemented `SchNetPack` to train the GNN. There is a CPU bottleneck in computing the graph on the fly during training. Testing with only heavy atoms. The kernel matrices seem to be ill-conditioned, chack that in the prototyping `ipynb`
+Trying to use `SchNetPack` and `ASE` to streamlining the gnn training. I have succesfully implemented `SchNetPack` to train the GNN. There is a CPU bottleneck in computing the graph on the fly during training. Testing with only heavy atoms. The kernel matrices seem to be ill-conditioned, check that in the prototyping `ipynb`.\
+#date(2, "Apr", 23)
+A training run during the night was successful. Writing boilerplate code to load checkpoints, and feed the results into `kooplearn`. A set of features I would like to test to sell a possible paper are:
++ Mode visualization on graph nodes (with nice plots). That is, highlight the nodes (edges?) relevant during a transition (e.g. folding).
++ Control of the graph via Koopman
++ What about interpretability?
 #bibliography("bibliography.bib")

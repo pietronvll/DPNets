@@ -21,12 +21,12 @@ class reVAMP(pl.LightningModule):
         
         features = self.schnet(batch)['scalar_representation']
         batch_size = self.configs.training.batch_size
-        phi = features.reshape(batch_size, self.n_atoms, -1)
+        phi = features.reshape(batch_size*2, self.n_atoms, -1)
 
         phi_X = phi[::2]
         phi_Y = phi[1::2]
         
-        normK = (batch_size/2.0)**-1 
+        normK = (batch_size)**-1.0
         crossK = normK*gaussian_mean_embedding_kernel(phi_X, phi_Y, sigma=self.configs.kernel.sigma)
         inK = normK*gaussian_mean_embedding_kernel(phi_X, phi_X, sigma=self.configs.kernel.sigma)
         outK = normK*gaussian_mean_embedding_kernel(phi_Y, phi_Y, sigma=self.configs.kernel.sigma)
