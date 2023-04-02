@@ -37,6 +37,15 @@ def gaussian_mean_embedding_kernel(x:Float[torch.Tensor, "T n d"], y:Float[torch
     K = K.reshape(t, n, l, m).sum(axis=(1, 3)) / (n * m)
     return K
 
+def memory_limited_gaussian_mean_embedding_kernel(x:Float[torch.Tensor, "T n d"], y:Float[torch.Tensor, "T n d"], sigma=None, chunksize = 128):
+    x_split = torch.split(torch.arange(x.shape[0]), chunksize)
+    y_split = torch.split(torch.arange(y.shape[0]), chunksize)
+    K = torch.zeros((x.shape[0], y.shape[0]), dtype = x.dtype, device = x.device)
+    for i in x_split:
+        for j in y_split:
+            K[i[:, None], j[None,:]] = gaussian_mean_embedding_kernel(x[i], y[j], sigma)
+    return K
+
 def VAMP_2_score(
     in_K: Float[torch.Tensor, 'd d'],
     out_K: Float[torch.Tensor, 'd d'],

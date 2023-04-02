@@ -7,9 +7,8 @@ import os
 import logging
 import schnetpack
 import torch
-import wandb
 
-def loop(configs: JsonObj, db_path: os.PathLike):
+def loop(configs: JsonObj, db_path: os.PathLike, ckpt_path: os.PathLike):
     #Data loading
     in_transforms = [schnetpack.transform.CastTo32(), schnetpack.transform.MatScipyNeighborList(cutoff=configs.data.cutoff)]
     dataset = schnetpack.data.ASEAtomsData(str(db_path), transforms=in_transforms)
@@ -24,10 +23,11 @@ def loop(configs: JsonObj, db_path: os.PathLike):
     model = reVAMP(configs, n_atoms, optimizer, optim_kargs=optim_kwargs)
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     ckpt_callback = pl.callbacks.ModelCheckpoint(
-        monitor='train_vamp2', 
-        mode='max', 
-        save_top_k=5, 
-        save_last=True
+        monitor='train_vamp2',
+        dirpath = ckpt_path,
+        mode = 'max', 
+        save_top_k = 5, 
+        save_last = True
     )
     trainer = pl.Trainer(
         accelerator='gpu', 
@@ -55,4 +55,5 @@ if __name__ == "__main__":
         raise ValueError('Invalid log level: %s' % configs.misc.logging_level.upper())
     logging.basicConfig(level=numeric_level)
     db_path = check_data_exists(configs, model_path)
-    loop(configs, db_path)
+    ckpt_path = os.path.join(model_path, 'checkpoints/')
+    loop(configs, db_path, ckpt_path)

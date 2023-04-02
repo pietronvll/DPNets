@@ -78,4 +78,5 @@ A training run during the night was successful. Writing boilerplate code to load
 + Mode visualization on graph nodes (with nice plots). That is, highlight the nodes (edges?) relevant during a transition (e.g. folding).
 + Control of the graph via Koopman
 + What about interpretability?
+Implemented most of what I needed. The `gaussian MMD` kernel turns out to be a huge memory bottleneck. Possibly inducing training fails for large batch sizes. Trying to re-implement with a more memory-efficient strategy.
 #bibliography("bibliography.bib")

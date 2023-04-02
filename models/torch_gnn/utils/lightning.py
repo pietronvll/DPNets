@@ -1,7 +1,7 @@
 from typing import Any
 import pytorch_lightning as pl
 from models.torch_gnn.utils.nets import SchNet
-from models.torch_gnn.utils.misc import gaussian_mean_embedding_kernel, reVAMP_score, VAMP_2_score
+from models.torch_gnn.utils.misc import gaussian_mean_embedding_kernel, reVAMP_score, VAMP_2_score, memory_limited_gaussian_mean_embedding_kernel
 from koopnet.typing import JsonObj
 import torch
 
@@ -9,19 +9,20 @@ class reVAMP(pl.LightningModule):
     def __init__(self, configs: JsonObj, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any] = {}):
         super().__init__()
         self.schnet = SchNet(configs)
+        self.final_weighted_lin = torch.nn.utils.weight_norm(torch.nn.Linear(configs.network.n_atom_basis, configs.network.feature_dim), name='weight')
         self.n_atoms = n_atoms
         self.configs = configs
         self.optimizer = optimizer
         self.optim_kwargs = optim_kargs
 
     def forward(self, inputs: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
-        return  self.schnet(inputs)
-    
+        inputs = self.schnet(inputs)
+        return self.final_weighted_lin(inputs['scalar_representation'])
+
     def training_step(self, batch, batch_idx):
-        
-        features = self.schnet(batch)['scalar_representation']
+        features = self.schnet(batch)
         batch_size = self.configs.training.batch_size
-        phi = features.reshape(batch_size*2, self.n_atoms, -1)
+        phi = features.reshape(batch_size*2, self.n_atoms, self.configs.network.n_atom_basis)
 
         phi_X = phi[::2]
         phi_Y = phi[1::2]
