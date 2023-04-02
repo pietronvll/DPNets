@@ -400,3 +400,6 @@ tmp/
 .mypy_cache/
 .vscode/
 wandb/
+
+# Checkpoints
+checkpoints/
