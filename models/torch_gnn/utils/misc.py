@@ -71,8 +71,16 @@ def reVAMP_score(
     out_vals = out_vals.clamp(min=0)
     
     obj = (fro_norm(cross_K)**2)/(in_vals.max()*out_vals.max())
-    reg = vn_reg*(von_neumann_entropy(in_vals) + von_neumann_entropy(out_vals))
-    return -1.0*(obj + reg)
+    reg = vn_reg*(von_neumann_divergence(in_vals) + von_neumann_divergence(out_vals))
+    return -1.0*(obj - reg) #added -1 to make it a loss
 
-def von_neumann_entropy(clipped_eigh: Float[torch.Tensor, 'd']) -> Float:
-    return torch.sum(torch.special.entr(clipped_eigh) + clipped_eigh) - clipped_eigh.shape[0]
+def von_neumann_divergence(clipped_eigh: Float[torch.Tensor, 'd']) -> Float:
+    """Return the von Neumann divergence between a matrix C, whose eigenvalues (clipped from below to 0) are given by clipped_eigh, and the identity matrix.
+
+    Args:
+        clipped_eigh (Float[torch.Tensor, &#39;d&#39;]): _description_
+
+    Returns:
+        Float: _description_
+    """
+    return -1.0*torch.sum(torch.special.entr(clipped_eigh) + clipped_eigh) + clipped_eigh.shape[0]

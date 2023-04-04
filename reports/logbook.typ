@@ -78,7 +78,12 @@ A training run during the night was successful. Writing boilerplate code to load
 + Mode visualization on graph nodes (with nice plots). That is, highlight the nodes (edges?) relevant during a transition (e.g. folding).
 + Control of the graph via Koopman
 + What about interpretability?
-Implemented most of what I needed. The `gaussian MMD` kernel turns out to be a huge memory bottleneck. Possibly inducing training fails for large batch sizes. Trying to re-implement with a more memory-efficient strategy.
+Implemented most of what I needed. The `gaussian MMD` kernel turns out to be a huge memory bottleneck. Possibly inducing training fails for large batch sizes. Trying to re-implement with a more memory-efficient strategy.\
 #date(3, "Apr", 23)
-Today trying to implement a memory efficient version of the Gaussian MMD, as well as switching the codebase from `schnetpack` to `pytorch-geometric`. After some though, probably is fine to stay with `schnetpack`, as `pytorch-geometric` does not have anything to deal with periodic boundary conditions.
+Today trying to implement a memory efficient version of the Gaussian MMD, as well as switching the codebase from `schnetpack` to `pytorch-geometric`. After some though, probably is fine to stay with `schnetpack`, as `pytorch-geometric` does not have anything to deal with periodic boundary conditions.\
+#date(4, "Apr", 23)
+The memory efficient computation of the Gaussian MMD is still an open problem. With Vladi today we clarified that the reVAMP score is appropriate also in our kernelized case. Specifically, in
+$ "reVAMP"(theta; rho) := frac(norm(K_"XY"(theta))_("HS")^2,norm(K_"X"(theta))norm(K_"Y"(theta))) - rho D_("vN")(K_"X"(theta), "Id") - rho D_("vN")(K_"Y"(theta), "Id") $
+the first term is responsible for the alignment between the learned RKHS and the original $L^2(cal(X), pi)$, while the second and third regularization terms are responsible for reducing the metric distortion.
+
 #bibliography("bibliography.bib")
