@@ -79,4 +79,6 @@ A training run during the night was successful. Writing boilerplate code to load
 + Control of the graph via Koopman
 + What about interpretability?
 Implemented most of what I needed. The `gaussian MMD` kernel turns out to be a huge memory bottleneck. Possibly inducing training fails for large batch sizes. Trying to re-implement with a more memory-efficient strategy.
+#date(3, "Apr", 23)
+Today trying to implement a memory efficient version of the Gaussian MMD, as well as switching the codebase from `schnetpack` to `pytorch-geometric`. After some though, probably is fine to stay with `schnetpack`, as `pytorch-geometric` does not have anything to deal with periodic boundary conditions.
 #bibliography("bibliography.bib")

@@ -4,8 +4,8 @@
         "entity": "csml"
     },
     "network": {
-        "n_atom_basis": 128,
-        "feature_dim": 16,
+        "n_final_features": 16,
+        "n_atom_basis": 64,
         "n_interactions": 3,
         "n_rbf": 20
     },
@@ -24,14 +24,14 @@
         "trajectory": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein-ALL.dcd",
         "cutoff": 6.0,
         "name": "CLN025",
-        "lagtime": 500,
-        "prediction_dataset_size": 512
+        "lagtime": 50,
+        "prediction_dataset_size": 1024
     },
     "misc": {
         "logging_level": "WARNING"
     },
     "kernel": {
-        "sigma": 10.0
+        "sigma": 4.0
     },
     "kooplearn": {
         "rank": 5,

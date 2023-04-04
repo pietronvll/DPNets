@@ -1,7 +1,7 @@
 from koopnet.typing import JsonObj
 from koopnet.io import load_json
 from models.torch_gnn.utils.io import TimeLaggedSampler
-from models.torch_gnn.utils.lightning import reVAMP
+from models.torch_gnn.utils.nn import DeepGraphKernel
 import pytorch_lightning as pl
 import os
 import logging
@@ -20,23 +20,28 @@ def loop(configs: JsonObj, db_path: os.PathLike, ckpt_path: os.PathLike):
     optim_kwargs = {'lr': configs.opt.learning_rate}
     #Model
     n_atoms = dataset[0][schnetpack.properties.n_atoms].item()
-    model = reVAMP(configs, n_atoms, optimizer, optim_kargs=optim_kwargs)
+    model = DeepGraphKernel(configs, n_atoms, optimizer, optim_kargs=optim_kwargs)
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
+    ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
     ckpt_callback = pl.callbacks.ModelCheckpoint(
-        monitor='train_vamp2',
+        monitor='val/vamp2',
         dirpath = ckpt_path,
         mode = 'max', 
         save_top_k = 5, 
         save_last = True
     )
+
     trainer = pl.Trainer(
         accelerator='gpu', 
+        strategy="ddp_find_unused_parameters_false",
         logger=logger, 
         max_epochs=configs.training.epochs, 
         log_every_n_steps=configs.training.log_every,
-        callbacks=[ckpt_callback]
+        callbacks=[ckpt_callback],
+        limit_val_batches = 10,
+        val_check_interval = configs.training.log_every
         )
-    trainer.fit(model, dataloader)
+    trainer.fit(model, dataloader, val_dataloaders=dataloader) #Using the same data for tranining and validation is not kosher, but it's a hack for now.
 
 def check_data_exists(configs: JsonObj, model_path: os.PathLike): 
     trajectory = configs.data.trajectory
