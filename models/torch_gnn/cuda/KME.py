@@ -4,9 +4,13 @@ import KME_cuda
 class GaussianKME(Function):
     @staticmethod
     def forward(ctx, input_X, input_Y, sigma):
-        return KME_cuda.gaussian_KME_forward(input_X, input_Y)
+        out = KME_cuda.GaussianKME_forward(input_X, input_Y, sigma)
+        ctx.save_for_backward(out, sigma)
+        return out
     
     @staticmethod
     def backward(ctx, grad_K):
-        d_input_X, d_input_Y = KME_cuda.gaussian_KME_backward(grad_K.contiguous())
-        return d_input_X, d_input_Y, None #Not taking derivative wrt sigma
+        d_input_X, d_input_Y, sigma = ctx.saved_variables
+        #Derivative of the gaussian kernel with respect to x
+        d_kernel = -(d_input_X - d_input_Y)*grad_K/(sigma**2)
+        return d_kernel, -d_kernel, None #Not taking derivative wrt sigma

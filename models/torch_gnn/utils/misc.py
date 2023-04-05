@@ -1,5 +1,6 @@
 import torch
 from jaxtyping import Float
+from typing import Optional
 
 def median_heuristic(x, y):
     return torch.median(torch.cdist(x, y, p=2))
@@ -16,7 +17,7 @@ def inv_sqrt(M:Float[torch.Tensor, 'd d'], epsilon:float=1e-6, strategy:str = 't
      return torch.linalg.multi_dot([vecs.T, inv_sqrt_vals, vecs]) 
 
 #Thanks Isak!
-def gaussian_mean_embedding_kernel(x:Float[torch.Tensor, "T n d"], y:Float[torch.Tensor, "T n d"], sigma=None):
+def gaussian_mean_embedding_kernel(x:Float[torch.Tensor, "T n d"], y:Float[torch.Tensor, "T n d"], sigma: Optional[float]):
     """
     Calculate the Gaussian mean embedding kernel between two sets of points.
     Parameters:

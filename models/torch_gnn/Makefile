@@ -10,4 +10,4 @@ data:
 cuda_ext:
 	@cd ~/koopnet/models/torch_gnn/cuda
 	@export CUDA_HOME=$(CONDA_PREFIX)
-	@python setup.py install
+	@TORCH_CUDA_ARCH_LIST="7.5+PTX" python setup.py install

@@ -6,8 +6,7 @@
 torch::Tensor GaussianKME_cuda_forward(
     torch::Tensor input_X,
     torch::Tensor input_Y,
-    torch::Tensor sigma //Is not a tensor, use a scalar template for it (later)
-    );
+    torch::Tensor sigma);
 
 // C++ interface
 
@@ -19,13 +18,12 @@ torch::Tensor GaussianKME_cuda_forward(
 torch::Tensor GaussianKME_forward(
     torch::Tensor input_X,
     torch::Tensor input_Y,
-    torch::Tensor sigma //Is not a tensor, use a scalar template for it (later)
-    ){
+    torch::Tensor sigma){
   CHECK_INPUT(input_X);
   CHECK_INPUT(input_Y);
   return GaussianKME_cuda_forward(input_X, input_Y, sigma);
 }
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
-  m.def("Gaussian_KME_forward", &GaussianKME_forward, "Gaussian KME forward (CUDA)");
+  m.def("GaussianKME_forward", &GaussianKME_forward, "Gaussian KME forward (CUDA)");
 }
