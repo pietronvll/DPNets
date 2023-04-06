@@ -2,11 +2,12 @@ from setuptools import setup
 from torch.utils.cpp_extension import BuildExtension, CUDAExtension
 
 setup(
-    name='KME_cuda',
+    name='kme_cuda',
+    version='0.1',
     ext_modules=[
-        CUDAExtension('KME_cuda', [
-            'KME_cuda.cpp',
-            'KME_cuda_kernel.cu',
+        CUDAExtension('kme_cuda', [
+            'kme_cuda.cpp',
+            'kme_cuda_kernel.cu',
         ]),
     ],
     cmdclass={

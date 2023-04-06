@@ -3,7 +3,7 @@
 #include <vector>
 
 // CUDA forward declarations
-torch::Tensor GaussianKME_cuda_forward(
+torch::Tensor gaussian_kme_cuda(
     torch::Tensor input_X,
     torch::Tensor input_Y,
     torch::Tensor sigma);
@@ -14,15 +14,15 @@ torch::Tensor GaussianKME_cuda_forward(
 #define CHECK_CONTIGUOUS(x) AT_ASSERTM(x.is_contiguous(), #x " must be contiguous")
 #define CHECK_INPUT(x) CHECK_CUDA(x); CHECK_CONTIGUOUS(x)
 
-torch::Tensor GaussianKME_forward(
+torch::Tensor gaussian_kme(
     torch::Tensor input_X,
     torch::Tensor input_Y,
     torch::Tensor sigma){
   CHECK_INPUT(input_X);
   CHECK_INPUT(input_Y);
-  return GaussianKME_cuda_forward(input_X, input_Y, sigma);
+  return gaussian_kme_cuda(input_X, input_Y, sigma);
 }
 
 PYBIND11_MODULE(TORCH_EXTENSION_NAME, m) {
-  m.def("GaussianKME_forward", &GaussianKME_forward, "Gaussian KME forward (CUDA)");
+  m.def("gaussian_kme", &gaussian_kme, "Memory efficient Gaussian Kernel mean embedding (CUDA).");
 }
