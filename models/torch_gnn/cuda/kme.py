@@ -8,16 +8,15 @@ class _GaussianKME(Function):
     @staticmethod
     def forward(ctx, input_X, input_Y, sigma):
         result = kme_cuda.gaussian_kme(input_X, input_Y, sigma)
-        ctx.save_for_backward(result, sigma)
+        ctx.save_for_backward(input_X, input_Y, sigma)
         return result
     
     @staticmethod
     def backward(ctx, grad_K):
-        raise NotImplementedError
-        d_input_X, d_input_Y, sigma = ctx.saved_variables
-        #Derivative of the gaussian kernel with respect to x
-        d_kernel = -(d_input_X - d_input_Y)*grad_K/(sigma**2)
-        return None, None, None, None #Not taking derivative wrt sigma
+        input_X, input_Y, sigma = ctx.saved_variables
+        grad_X = kme_cuda.gaussian_kme_backward(input_X, input_Y, sigma, grad_K.contiguous())
+        grad_Y = kme_cuda.gaussian_kme_backward(input_Y, input_X, sigma, grad_K.T.contiguous())
+        return grad_X, grad_Y, None #Not taking derivative wrt sigma
 
 def dumb_gaussian_kme(x, y, sigma):
     """
@@ -43,7 +42,7 @@ def dumb_gaussian_kme(x, y, sigma):
 def median_heuristic(x, y):
     return torch.median(torch.cdist(x, y, p=2))
 
-def gaussian_kme(input_X, input_Y, sigma: Optional[Union[torch.Tensor, float]] = None, _memory_efficient: bool = False):
+def gaussian_kme(input_X, input_Y, sigma: Optional[Union[torch.Tensor, float]] = None, _memory_efficient: bool = True):
     if sigma is None:
         sigma = median_heuristic(input_X, input_Y)
     if not torch.is_tensor(sigma):

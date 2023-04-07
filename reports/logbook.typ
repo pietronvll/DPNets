@@ -84,6 +84,10 @@ Today trying to implement a memory efficient version of the Gaussian MMD, as wel
 #date(4, "Apr", 23)
 The memory efficient computation of the Gaussian MMD is still an open problem. With Vladi today we clarified that the reVAMP score is appropriate also in our kernelized case. Specifically, in
 $ "reVAMP"(theta; rho) := frac(norm(K_"XY"(theta))_("HS")^2,norm(K_"X"(theta))norm(K_"Y"(theta))) - rho D_("vN")(K_"X"(theta), "Id") - rho D_("vN")(K_"Y"(theta), "Id") $
-the first term is responsible for the alignment between the learned RKHS and the original $L^2(cal(X), pi)$, while the second and third regularization terms are responsible for reducing the metric distortion.
+the first term is responsible for the alignment between the learned RKHS and the original $L^2(cal(X), pi)$, while the second and third regularization terms are responsible for reducing the metric distortion. \
+#date(6, "Apr", 23)
+I was finally able to implement the custom cuda Kernel for the gaussian kernel mean embedding. Still missing the backward pass, which I'll however implement in pure `python`. \
+#date(7, "Apr", 23)
+I wrote that I can implement the backward pass in pure `python`, which is however impossible without wasting crazy amounts of mem. Doing a `CUDA` extension for the backward pass as well.
 
 #bibliography("bibliography.bib")
