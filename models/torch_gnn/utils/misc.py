@@ -16,38 +16,7 @@ def inv_sqrt(M:Float[torch.Tensor, 'd d'], epsilon:float=1e-6, strategy:str = 't
           inv_sqrt_vals = torch.diag(torch.clip(vals, a_min=epsilon)**(-0.5))
      return torch.linalg.multi_dot([vecs.T, inv_sqrt_vals, vecs]) 
 
-#Thanks Isak!
-def gaussian_mean_embedding_kernel(x:Float[torch.Tensor, "T n d"], y:Float[torch.Tensor, "T n d"], sigma: Optional[float]):
-    """
-    Calculate the Gaussian mean embedding kernel between two sets of points.
-    Parameters:
-        x (torch.Tensor): A 3-dimensional tensor representing a set of t sets of n d-dimensional points.
-        y (torch.Tensor): A 3-dimensional tensor representing a set of l sets of m d-dimensional points.
-        sigma (float): The standard deviation of the Gaussian kernel used when calculating the kernel.
-    Returns:
-        torch.Tensor: A 2-dimensional tensor representing the kernel matrix of size t x l.
-    """
-    t, n, d = x.shape
-    l, m, d = y.shape
-    x = x.reshape(t * n, d)
-    y = y.reshape(l * m, d)
-    pwise_dist = torch.cdist(x, y, p=2)
-    if sigma is None:
-        sigma = torch.median(pwise_dist)
-    K = torch.exp(-pwise_dist**2 / (2 * sigma**2))
-    K = K.reshape(t, n, l, m).sum(axis=(1, 3)) / (n * m)
-    return K
-
-def memory_limited_gaussian_mean_embedding_kernel(x:Float[torch.Tensor, "T n d"], y:Float[torch.Tensor, "T n d"], sigma=None, chunksize = 128):
-    x_split = torch.split(torch.arange(x.shape[0]), chunksize)
-    y_split = torch.split(torch.arange(y.shape[0]), chunksize)
-    K = torch.zeros((x.shape[0], y.shape[0]), dtype = x.dtype, device = x.device)
-    for i in x_split:
-        for j in y_split:
-            K[i[:, None], j[None,:]] = gaussian_mean_embedding_kernel(x[i], y[j], sigma)
-    return K
-
-def VAMP_2_score(
+def VAMP_2_loss(
     in_K: Float[torch.Tensor, 'd d'],
     out_K: Float[torch.Tensor, 'd d'],
     cross_K: Float[torch.Tensor, 'd d'],
@@ -60,20 +29,36 @@ def VAMP_2_score(
         M = torch.linalg.multi_dot([inv_sqrt(in_K, strategy=strategy), cross_K, inv_sqrt(out_K, strategy=strategy)])
         return -1.0*fro_norm(M)**2
 
-def reVAMP_score(
+def reVAMP_loss(
     in_K: Float[torch.Tensor, 'd d'],
     out_K: Float[torch.Tensor, 'd d'],
     cross_K: Float[torch.Tensor, 'd d'],
-    vn_reg: float = 1.0
+    dim: Optional[int] = None,
+    reg: float = 1.0,
+    reg_strategy: str = 'quadratic'
     ) -> Float:
     in_vals = torch.linalg.eigvalsh(in_K)
-    in_vals = in_vals.clamp(min=0)
+    in_vals = in_vals.clamp(min=0).sort(descending=True).values
     out_vals = torch.linalg.eigvalsh(out_K)
-    out_vals = out_vals.clamp(min=0)
+    out_vals = out_vals.clamp(min=0).sort(descending=True).values
+
+    if dim is not None:
+        svals = torch.linalg.svdvals(cross_K)[:dim]
+        in_vals = in_vals[:dim]
+        out_vals = out_vals[:dim]
+        obj = (svals**2).sum()/(in_vals[0]*out_vals[0]) #in_vals and out_vals are sorted in descending order
+    else:
+        obj = (fro_norm(cross_K)**2)/(in_vals[0]*out_vals[0]) #in_vals and out_vals are sorted in descending order
     
-    obj = (fro_norm(cross_K)**2)/(in_vals.max()*out_vals.max())
-    reg = vn_reg*(von_neumann_divergence(in_vals) + von_neumann_divergence(out_vals))
-    return -1.0*(obj - reg) #added -1 to make it a loss
+    if reg_strategy == 'von_neumann':
+        reg_term = reg*(von_neumann_divergence(in_vals) + von_neumann_divergence(out_vals))
+    elif reg_strategy == 'quadratic':
+        _in = (in_vals - 1.0).square().sum()
+        _out = (out_vals - 1.0).square().sum()
+        reg_term = reg*0.5*(_in + _out)
+    else:
+        raise ValueError('reg_strategy must be either "von_neumann" or "quadratic"')
+    return -1.0*(obj - reg_term) #added -1 to make it a loss
 
 def von_neumann_divergence(clipped_eigh: Float[torch.Tensor, 'd']) -> Float:
     """Return the von Neumann divergence between a matrix C, whose eigenvalues (clipped from below to 0) are given by clipped_eigh, and the identity matrix.

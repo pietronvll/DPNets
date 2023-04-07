@@ -10,14 +10,15 @@
         "n_rbf": 20
     },
     "opt": {
-        "learning_rate": 1e-4
+        "learning_rate": 5e-4
     },
     "training": {
         "log_every": 100,
         "epochs": 15,
         "batch_size":128,
         "shuffle": true,
-        "von_neumann_reg": 1e-2
+        "reg": 1e-2,
+        "reg_strategy": "quadratic"
     },
     "data": {
         "topology": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein.pdb",
@@ -31,7 +32,8 @@
         "logging_level": "WARNING"
     },
     "kernel": {
-        "sigma": 4.0
+        "RKHS_dim": null,
+        "sigma": 1.0
     },
     "kooplearn": {
         "rank": 5,

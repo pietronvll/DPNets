@@ -6,7 +6,7 @@
 template <typename scalar_t, int dims>
 using PackedAccessor =
     torch::PackedTensorAccessor32<scalar_t, dims, torch::RestrictPtrTraits>;
-#define N_THREADS 32
+#define N_THREADS 32 // Number of threads per block = 1024 = 32*32
 
 template <typename scalar_t>
 __device__ __forceinline__ scalar_t gaussian_kernel(
@@ -16,9 +16,7 @@ __device__ __forceinline__ scalar_t gaussian_kernel(
     const int batch_X_id, const int batch_Y_id, const int atms_X_id, const int atms_Y_id, const int feats){
     scalar_t norm_sq = 0.0;
     for (long i = 0; i < feats; i++){
-        scalar_t x = input_X[batch_X_id][atms_X_id][i];
-        scalar_t y = input_Y[batch_Y_id][atms_Y_id][i];
-        norm_sq += (x-y)*(x-y);
+        norm_sq += (input_X[batch_X_id][atms_X_id][i]-input_Y[batch_Y_id][atms_Y_id][i])*(input_X[batch_X_id][atms_X_id][i]-input_Y[batch_Y_id][atms_Y_id][i]);
     }
     return exp(-norm_sq/(2*sigma*sigma));
 }
@@ -41,8 +39,8 @@ __global__ void gaussian_kme_cuda_kernel(
     __syncthreads();
 
     for (long i_row = thread_row; i_row < atms_X; i_row += blockDim.x){
-        for (long i_col = thread_col; i_col < atms_Y; i_col += blockDim.y){          
-            atomicAdd(&kernel_elem[elem_idx], gaussian_kernel(input_X, input_Y, sigma, batch_row, batch_col, i_row, i_col, feats));
+        for (long i_col = thread_col; i_col < atms_Y; i_col += blockDim.y){    
+            kernel_elem[elem_idx] += gaussian_kernel(input_X, input_Y, sigma, batch_row, batch_col, i_row, i_col, feats);
         }
     }
     __syncthreads();
@@ -53,7 +51,7 @@ __global__ void gaussian_kme_cuda_kernel(
         }
         reduce_sum /= (scalar_t) (atms_X*atms_Y);
         atomicAdd(&kernel_matrix[batch_row][batch_col], reduce_sum);
-    }    
+    }  
 }
 
 template <typename scalar_t>
@@ -67,16 +65,13 @@ __global__ void gaussian_kme_cuda_kernel_backward(
     
     const int batch_id = blockIdx.x, thread_id = threadIdx.x;
 
-    for (long atom_id = thread_id; atom_id < atms_X; atom_id += blockDim.x){
-        for (long other_batch_id = 0; other_batch_id < batch_Y; other_batch_id++){
+    for (long other_batch_id = 0; other_batch_id < batch_Y; other_batch_id++){
+        scalar_t _norm = (-1.0/(sigma*sigma))*grad_out[batch_id][other_batch_id] / ((scalar_t) (atms_X*atms_Y));
+        for (long atom_id = thread_id; atom_id < atms_X; atom_id += blockDim.x){
             for (long other_atom_id = 0; other_atom_id < atms_Y; other_atom_id++){
-                scalar_t kernel = gaussian_kernel(input_X, input_Y, sigma, batch_id, other_batch_id, atom_id, other_atom_id, feats);
+                scalar_t kernel = gaussian_kernel(input_X, input_Y, sigma, batch_id, other_batch_id, atom_id, other_atom_id, feats);       
                 for (long feat_id = 0; feat_id < feats; feat_id++){
-                    scalar_t x = input_X[batch_id][atom_id][feat_id];
-                    scalar_t y = input_Y[other_batch_id][other_atom_id][feat_id];
-                    scalar_t grad = -1.0/(sigma*sigma) * (x-y) * kernel;
-                    scalar_t grad_out_val = grad_out[batch_id][other_batch_id]*grad/((scalar_t) (atms_X*atms_Y));
-                    atomicAdd(&grad_X[batch_id][atom_id][feat_id], grad_out_val);
+                    grad_X[batch_id][atom_id][feat_id] += _norm*(input_X[batch_id][atom_id][feat_id]-input_Y[other_batch_id][other_atom_id][feat_id]) * kernel ;
                 }
             }
         }
@@ -115,7 +110,7 @@ torch::Tensor gaussian_kme_cuda_backward(torch::Tensor input_X, torch::Tensor in
               atms_X = input_X.size(1), atms_Y = input_Y.size(1), 
               feats = input_X.size(2);
     
-    const dim3 block(N_THREADS*8);
+    const dim3 block(N_THREADS);
     const dim3 grid(batch_X); 
 
     auto grad_X = torch::zeros_like(input_X);

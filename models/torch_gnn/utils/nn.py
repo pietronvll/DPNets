@@ -3,7 +3,8 @@ from koopnet.typing import JsonObj
 import torch
 from typing import Any
 import pytorch_lightning as pl
-from models.torch_gnn.utils.misc import gaussian_mean_embedding_kernel, reVAMP_score, VAMP_2_score
+from models.torch_gnn.utils.misc import reVAMP_loss, VAMP_2_loss
+from models.torch_gnn.cuda.kme import gaussian_kme
 
 class DeepGraphKernel(pl.LightningModule):
     def __init__(self, configs: JsonObj, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
@@ -23,18 +24,19 @@ class DeepGraphKernel(pl.LightningModule):
         batch_size = self.configs.training.batch_size
         phi = features.reshape(batch_size*2, self.n_atoms, self.configs.network.n_final_features)
 
-        phi_X = phi[::2]
-        phi_Y = phi[1::2]
+        phi_X = phi[::2].contiguous()
+        phi_Y = phi[1::2].contiguous()
         
         normK = (batch_size)**-1.0
-        crossK = normK*gaussian_mean_embedding_kernel(phi_X, phi_Y, sigma=self.configs.kernel.sigma)
-        inK = normK*gaussian_mean_embedding_kernel(phi_X, phi_X, sigma=self.configs.kernel.sigma)
-        outK = normK*gaussian_mean_embedding_kernel(phi_Y, phi_Y, sigma=self.configs.kernel.sigma)
+
+        crossK = normK*gaussian_kme(phi_X, phi_Y, sigma=self.configs.kernel.sigma)
+        inK = normK*gaussian_kme(phi_X, phi_X, sigma=self.configs.kernel.sigma)
+        outK = normK*gaussian_kme(phi_Y, phi_Y, sigma=self.configs.kernel.sigma)
         
-        revamp =  reVAMP_score(inK, outK, crossK, vn_reg=self.configs.training.von_neumann_reg)
+        revamp =  reVAMP_loss(inK, outK, crossK, reg=self.configs.training.reg, dim = self.configs.kernel.RKHS_dim, reg_strategy=self.configs.training.reg_strategy)
         if batch_idx % self.configs.training.log_every == 0:
-            revamp_noreg =  -1.0*reVAMP_score(inK, outK, crossK, vn_reg=0.0)
-            vamp2 = -1.0*VAMP_2_score(inK, outK, crossK, strategy='pinv')
+            revamp_noreg =  -1.0*reVAMP_loss(inK, outK, crossK, reg=0.0, dim = self.configs.kernel.RKHS_dim)
+            vamp2 = -1.0*VAMP_2_loss(inK, outK, crossK, strategy='pinv')
             logging_dict = {
                 'train/revamp_noreg': revamp_noreg, 
                 'train/vamp2': vamp2
@@ -48,16 +50,16 @@ class DeepGraphKernel(pl.LightningModule):
         batch_size = self.configs.training.batch_size
         phi = features.reshape(batch_size*2, self.n_atoms, self.configs.network.n_final_features)
 
-        phi_X = phi[::2]
-        phi_Y = phi[1::2]
+        phi_X = phi[::2].contiguous()
+        phi_Y = phi[1::2].contiguous()
         
         normK = (batch_size)**-1.0
-        crossK = normK*gaussian_mean_embedding_kernel(phi_X, phi_Y, sigma=self.configs.kernel.sigma)
-        inK = normK*gaussian_mean_embedding_kernel(phi_X, phi_X, sigma=self.configs.kernel.sigma)
-        outK = normK*gaussian_mean_embedding_kernel(phi_Y, phi_Y, sigma=self.configs.kernel.sigma)
+        crossK = normK*gaussian_kme(phi_X, phi_Y, sigma=self.configs.kernel.sigma)
+        inK = normK*gaussian_kme(phi_X, phi_X, sigma=self.configs.kernel.sigma)
+        outK = normK*gaussian_kme(phi_Y, phi_Y, sigma=self.configs.kernel.sigma)
 
-        revamp_noreg =  -1.0*reVAMP_score(inK, outK, crossK, vn_reg=0.0)
-        vamp2 = -1.0*VAMP_2_score(inK, outK, crossK, strategy='pinv')
+        revamp_noreg =  -1.0*reVAMP_loss(inK, outK, crossK, reg=0.0, dim = self.configs.kernel.RKHS_dim)
+        vamp2 = -1.0*VAMP_2_loss(inK, outK, crossK, strategy='pinv')
 
         logging_dict = {
             'val/vamp2': vamp2, 
@@ -98,4 +100,5 @@ class SchNet(schnetpack.model.AtomisticModel):
         inputs['scalar_representation'] = self.batch_norm(
             inputs['scalar_representation'].view(-1, n_atoms, n_final_features).permute(0, 2, 1)
         ).permute(0, 2, 1).reshape(-1, n_final_features)
+        inputs['scalar_representation'] =  inputs['scalar_representation']*torch.rsqrt(torch.tensor(n_final_features, dtype=torch.float32))
         return inputs
