@@ -34,7 +34,7 @@ __global__ void gaussian_kme_cuda_kernel(
     __shared__ scalar_t kernel_elem[N_THREADS*N_THREADS];
     
     // Initialize shared memory
-    int elem_idx = thread_row*N_THREADS + thread_col;
+    int elem_idx = thread_row + thread_col*N_THREADS;
     kernel_elem[elem_idx] = 0.;
     __syncthreads();
 
@@ -50,32 +50,44 @@ __global__ void gaussian_kme_cuda_kernel(
             reduce_sum += kernel_elem[index];
         }
         reduce_sum /= (scalar_t) (atms_X*atms_Y);
-        atomicAdd(&kernel_matrix[batch_row][batch_col], reduce_sum);
+        kernel_matrix[batch_row][batch_col] += reduce_sum;
     }  
 }
 
 template <typename scalar_t>
 __global__ void gaussian_kme_cuda_kernel_backward(
-    PackedAccessor<scalar_t, 3> grad_X,
+    PackedAccessor<scalar_t, 3> grad,
     scalar_t sigma,
     const PackedAccessor<scalar_t, 2> grad_out,
     const PackedAccessor<scalar_t, 3> input_X,
     const PackedAccessor<scalar_t, 3> input_Y,
     const int batch_X, const int batch_Y, const int atms_X, const int atms_Y, const int feats){
+        
+    int flatten_tr_id = threadIdx.x + threadIdx.y*blockDim.x; //row-major flattening of the thread block
     
-    const int batch_id = blockIdx.x, thread_id = threadIdx.x;
+    int T_x_id = blockIdx.x;
+    int n_x_id = blockIdx.y;
 
-    for (long other_batch_id = 0; other_batch_id < batch_Y; other_batch_id++){
-        scalar_t _norm = (-1.0/(sigma*sigma))*grad_out[batch_id][other_batch_id] / ((scalar_t) (atms_X*atms_Y));
-        for (long atom_id = thread_id; atom_id < atms_X; atom_id += blockDim.x){
-            for (long other_atom_id = 0; other_atom_id < atms_Y; other_atom_id++){
-                scalar_t kernel = gaussian_kernel(input_X, input_Y, sigma, batch_id, other_batch_id, atom_id, other_atom_id, feats);       
-                for (long feat_id = 0; feat_id < feats; feat_id++){
-                    grad_X[batch_id][atom_id][feat_id] += _norm*(input_X[batch_id][atom_id][feat_id]-input_Y[other_batch_id][other_atom_id][feat_id]) * kernel ;
-                }
+    int num_T_blocks = gridDim.x;
+    int num_n_blocks = gridDim.y;
+    
+    __shared__ scalar_t kernel_tmp[N_THREADS*N_THREADS];
+    kernel_tmp[flatten_tr_id] = 0;
+    
+    for (int T_block = 0; T_block < num_T_blocks; T_block++){
+        for (int n_block = 0; n_block < num_n_blocks; n_block++ ){
+            int T_y_id = blockDim.x * T_block + threadIdx.x;
+            int n_y_id = blockDim.y * n_block + threadIdx.y;
+            //Tiling along input_Y
+            if ((T_y_id < batch_Y)&&(n_y_id < atms_Y)){
+                kernel_tmp[flatten_tr_id] = gaussian_kernel(input_X, input_Y, sigma, T_x_id, T_y_id, n_x_id, n_y_id, feats);
+            }
+            __syncthreads();
+            for (int feats_id = 0; feats_id < feats; feats_id++){
+                grad[T_x_id][n_x_id][feats_id] += kernel_tmp[flatten_tr_id] * (input_X[T_x_id][n_x_id][feats_id] - input_Y[T_y_id][n_y_id][feats_id]) * grad_out[T_x_id][T_y_id];
             }
         }
-    }
+    }     
 }
 
 torch::Tensor gaussian_kme_cuda(torch::Tensor input_X, torch::Tensor input_Y, torch::Tensor sigma){
@@ -105,13 +117,12 @@ torch::Tensor gaussian_kme_cuda(torch::Tensor input_X, torch::Tensor input_Y, to
 }
 
 torch::Tensor gaussian_kme_cuda_backward(torch::Tensor input_X, torch::Tensor input_Y, torch::Tensor sigma, torch::Tensor grad_out) {
-    // I only implement the backward for the first input, as for the second input I can just call the same function with the inputs swapped and grad_out transposed
     const int batch_X = input_X.size(0), batch_Y = input_Y.size(0), 
               atms_X = input_X.size(1), atms_Y = input_Y.size(1), 
               feats = input_X.size(2);
     
-    const dim3 block(N_THREADS);
-    const dim3 grid(batch_X); 
+    const dim3 block(N_THREADS, N_THREADS);
+    const dim3 grid(batch_X, atms_X);
 
     auto grad_X = torch::zeros_like(input_X);
     AT_DISPATCH_FLOATING_TYPES(

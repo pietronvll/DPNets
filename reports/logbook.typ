@@ -88,6 +88,18 @@ the first term is responsible for the alignment between the learned RKHS and the
 #date(6, "Apr", 23)
 I was finally able to implement the custom cuda Kernel for the gaussian kernel mean embedding. Still missing the backward pass, which I'll however implement in pure `python`. \
 #date(7, "Apr", 23)
-I wrote that I can implement the backward pass in pure `python`, which is however impossible without wasting crazy amounts of mem. Doing a `CUDA` extension for the backward pass as well.
+I wrote that I can implement the backward pass in pure `python`, which is however impossible without wasting crazy amounts of mem. Doing a `CUDA` extension for the backward pass as well. \
+#date(11, "Apr", 23)
+Short Easter break. Starting back today. \
+#date(12, "Apr", 23)
+Notes on implementing the forward and backward passes of the kernel mean embedding algorithm within a custom made `CUDA` kernel. I have the input $X "of shape" (T, n_x, d)$ and output $X "of shape" (T', n_y, d)$. The kernel mean embedding is a matrix $(T, T')$ whose elements are
+$ K_(t t') := 1/(n_x n_y)sum_(n n') k(x_(t n), y_(t' n')). $
+Its jacobian is given by
+$ (diff K_(t t')) / (diff x_(theta nu)) = delta_(t theta)/(n_x n_y) sum_(n') nabla_x k(x_(theta nu), y_(t' n')) $
+The `vjp` rule with an output gradient $G$ of shape $(T, T')$ is therefore
+$ macron(X)_(theta nu) := 1/(n_x n_y) sum_(t' n') nabla_x k(x_(theta nu), y_(t' n'))G_(theta t'). $
+Setting up the `CUDA` code I would like to have 1 thread for each of the elements of $macron(X)_(theta nu)$, which has shape $(T, n_x, d)$. My idea is to load tiles of $Y$ and $G$ into the shared memory and iterate.
+The expression for the Gaussian kernel reads 
+$ macron(X)_(theta nu i) := -1/(n_x n_y sigma^2) sum_(t')G_(theta t') sum_(n') (x_(theta nu i ) - y_(t' n' i)) product_(j = 1)^d k(x_(theta nu j ), y_(t' n' j)). $
 
 #bibliography("bibliography.bib")
