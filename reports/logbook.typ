@@ -100,6 +100,7 @@ The `vjp` rule with an output gradient $G$ of shape $(T, T')$ is therefore
 $ macron(X)_(theta nu) := 1/(n_x n_y) sum_(t' n') nabla_x k(x_(theta nu), y_(t' n'))G_(theta t'). $
 Setting up the `CUDA` code I would like to have 1 thread for each of the elements of $macron(X)_(theta nu)$, which has shape $(T, n_x, d)$. My idea is to load tiles of $Y$ and $G$ into the shared memory and iterate.
 The expression for the Gaussian kernel reads 
-$ macron(X)_(theta nu i) := -1/(n_x n_y sigma^2) sum_(t')G_(theta t') sum_(n') (x_(theta nu i ) - y_(t' n' i)) product_(j = 1)^d k(x_(theta nu j ), y_(t' n' j)). $
-
+$ macron(X)_(theta nu i) := -1/(n_x n_y sigma^2) sum_(t')G_(theta t') sum_(n') (x_(theta nu i ) - y_(t' n' i)) product_(j = 1)^d k(x_(theta nu j ), y_(t' n' j)). $ \ 
+#date(13, "Apr", 23)
+I decided to refrain from implementing the backward pass in `CUDA` and move on. For the kernel learning project I will just use the linear KME, while for the transfer learning project the forward pass is sufficient.
 #bibliography("bibliography.bib")
