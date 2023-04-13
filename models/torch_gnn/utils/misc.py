@@ -70,3 +70,6 @@ def von_neumann_divergence(clipped_eigh: Float[torch.Tensor, 'd']) -> Float:
         Float: _description_
     """
     return -1.0*torch.sum(torch.special.entr(clipped_eigh) + clipped_eigh) + clipped_eigh.shape[0]
+
+def linear_kernel_mean_embedding(X: Float[torch.Tensor, 'T n d']) -> Float[torch.Tensor, 'T d']:
+    return X.sum(dim=1)
