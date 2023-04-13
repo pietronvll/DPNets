@@ -13,10 +13,7 @@ class _GaussianKME(Function):
     
     @staticmethod
     def backward(ctx, grad_K):
-        input_X, input_Y, sigma = ctx.saved_variables
-        grad_X = kme_cuda.gaussian_kme_backward(input_X, input_Y, sigma, grad_K.contiguous())
-        grad_Y = kme_cuda.gaussian_kme_backward(input_Y, input_X, sigma, grad_K.T.contiguous())
-        return grad_X, grad_Y, None #Not taking derivative wrt sigma
+        raise NotImplementedError("Backward pass not implemented for Gaussian KME.")
 
 def dumb_gaussian_kme(x, y, sigma):
     """
