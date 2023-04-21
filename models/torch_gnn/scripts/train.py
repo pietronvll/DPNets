@@ -10,11 +10,14 @@ import torch
 
 def loop(configs: JsonObj, db_path: os.PathLike, ckpt_path: os.PathLike):
     #Data loading
-    in_transforms = [schnetpack.transform.CastTo32(), schnetpack.transform.MatScipyNeighborList(cutoff=configs.data.cutoff)]
+    data_path = os.path.split(db_path)[0]
+    cache_path = os.path.join(data_path, 'cache')
+    nb_list_transform = schnetpack.transform.CachedNeighborList(cache_path, schnetpack.transform.MatScipyNeighborList(cutoff=configs.data.cutoff), keep_cache=True)
+    in_transforms = [schnetpack.transform.CastTo32(), nb_list_transform]
     dataset = schnetpack.data.ASEAtomsData(str(db_path), transforms=in_transforms)
     logging.info(f"Loaded {len(dataset)} frames from {db_path}.")
     batch_sampler = TimeLaggedSampler(dataset, batch_size = configs.training.batch_size, lagtime = configs.data.lagtime, shuffle = configs.training.shuffle)
-    dataloader = schnetpack.data.AtomsLoader(dataset, batch_sampler=batch_sampler, num_workers=8, persistent_workers=True)
+    dataloader = schnetpack.data.AtomsLoader(dataset, batch_sampler=batch_sampler, num_workers=20, persistent_workers=True)
     #Optimizer
     optimizer = torch.optim.Adam
     optim_kwargs = {'lr': configs.opt.learning_rate}

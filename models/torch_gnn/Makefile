@@ -3,6 +3,10 @@ train:
 	@cd ~/koopnet
 	@python -m models.torch_gnn.scripts.train
 
+cache:
+	@cd ~/koopnet
+	@python -m models.torch_gnn.scripts.build_neighbour_cache
+
 data:
 	@cd ~/koopnet
 	@python -m models.torch_gnn.scripts.DCD_to_asedb

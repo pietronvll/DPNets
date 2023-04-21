@@ -10,14 +10,14 @@
         "n_rbf": 20
     },
     "opt": {
-        "learning_rate": 1e-3
+        "learning_rate": 1e-4
     },
     "training": {
         "log_every": 100,
-        "epochs": 15,
-        "batch_size":128,
+        "epochs": 100,
+        "batch_size":192,
         "shuffle": true,
-        "reg": 1e-1,
+        "reg": 1e-3,
         "reg_strategy": "quadratic"
     },
     "data": {
@@ -25,7 +25,7 @@
         "trajectory": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein-ALL.dcd",
         "cutoff": 6.0,
         "name": "CLN025",
-        "lagtime": 50,
+        "lagtime": 1,
         "prediction_dataset_size": 1024
     },
     "misc": {

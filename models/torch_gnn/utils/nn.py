@@ -4,7 +4,6 @@ import torch
 from typing import Any
 import pytorch_lightning as pl
 from models.torch_gnn.utils.misc import reVAMP_loss, VAMP_2_loss, linear_kernel_mean_embedding
-from models.torch_gnn.cuda.kme import gaussian_kme
 
 class DeepGraphKernel(pl.LightningModule):
     def __init__(self, configs: JsonObj, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
@@ -36,9 +35,13 @@ class DeepGraphKernel(pl.LightningModule):
         if batch_idx % self.configs.training.log_every == 0:
             revamp_noreg =  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
             vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+            in_vals = torch.linalg.eigvalsh(in_cov)
+            in_vals = in_vals.clamp(min=0).sort(descending=True).values
             logging_dict = {
                 'train/revamp_noreg': revamp_noreg, 
-                'train/vamp2': vamp2
+                'train/vamp2': vamp2,
+                'train/lambda1': in_vals[0],
+                'train/lambda2': in_vals[1]
             }
             self.log_dict(logging_dict)
         return revamp
@@ -62,11 +65,16 @@ class DeepGraphKernel(pl.LightningModule):
         revamp_noreg =  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
         vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
 
+        in_vals = torch.linalg.eigvalsh(in_cov)
+        in_vals = in_vals.clamp(min=0).sort(descending=True).values
+
         logging_dict = {
             'val/vamp2': vamp2, 
-            'val/revamp': revamp_noreg
+            'val/revamp_noreg': revamp_noreg,
+            'val/lambda1': in_vals[0],
+            'val/lambda2': in_vals[1]
         }
-        self.log_dict(logging_dict, on_step = True)
+        self.log_dict(logging_dict)
     
     def configure_optimizers(self):
         optimizer = self.optimizer(
@@ -96,10 +104,10 @@ class SchNet(schnetpack.model.AtomisticModel):
         inputs = self.pwise_dist(inputs)
         inputs = self.net(inputs)
         inputs['scalar_representation'] = self.final_lin(inputs['scalar_representation'])
-        n_atoms = inputs[schnetpack.properties.n_atoms][0] #Assuming constant number of atoms across the batch
-        n_final_features = inputs['scalar_representation'].shape[-1]
-        inputs['scalar_representation'] = self.batch_norm(
-            inputs['scalar_representation'].view(-1, n_atoms, n_final_features).permute(0, 2, 1)
-        ).permute(0, 2, 1).reshape(-1, n_final_features)
-        inputs['scalar_representation'] =  inputs['scalar_representation']*torch.rsqrt(torch.tensor(n_final_features, dtype=torch.float32))
+        # n_atoms = inputs[schnetpack.properties.n_atoms][0] #Assuming constant number of atoms across the batch
+        # n_final_features = inputs['scalar_representation'].shape[-1]
+        # inputs['scalar_representation'] = self.batch_norm(
+        #     inputs['scalar_representation'].view(-1, n_atoms, n_final_features).permute(0, 2, 1)
+        # ).permute(0, 2, 1).reshape(-1, n_final_features)
+        # inputs['scalar_representation'] =  inputs['scalar_representation']*torch.rsqrt(torch.tensor(n_final_features, dtype=torch.float32))
         return inputs
