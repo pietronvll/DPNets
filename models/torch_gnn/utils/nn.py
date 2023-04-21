@@ -47,7 +47,6 @@ class DeepGraphKernel(pl.LightningModule):
         return revamp
 
     def validation_step(self, batch, batch_idx):
-
         features = self.schnet(batch)['scalar_representation']
         batch_size = self.configs.training.batch_size
         phi = features.reshape(batch_size*2, self.n_atoms, self.configs.network.n_final_features)

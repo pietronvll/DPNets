@@ -18,7 +18,7 @@
         "batch_size":192,
         "shuffle": true,
         "reg": 1e-3,
-        "reg_strategy": "quadratic"
+        "reg_strategy": "von_neumann"
     },
     "data": {
         "topology": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein.pdb",
