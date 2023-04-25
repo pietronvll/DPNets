@@ -105,4 +105,6 @@ $ macron(X)_(theta nu i) := -1/(n_x n_y sigma^2) sum_(t')G_(theta t') sum_(n') (
 I decided to refrain from implementing the backward pass in `CUDA` and move on. For the kernel learning project I will just use the linear KME, while for the transfer learning project the forward pass is sufficient.
 #date(21, "Apr", 23)
 Back from sickness, I have implemented the neighbour-list caching for marginally faster training speeds. Still hoping to train a good representation for learning the Koopman operator.
+#date(25, "Apr", 23)
+A bit stuck, trying to analyse the trained representation for Chignolin, and get something out of it.
 #bibliography("bibliography.bib")
