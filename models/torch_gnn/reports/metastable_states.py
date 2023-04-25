@@ -24,20 +24,31 @@ def prepare_koopman_fit(model_path, ckpt_path,  sample_size):
     dataset = schnetpack.data.ASEAtomsData(str(db_path), transforms=in_transforms)
     logging.info(f"Loaded {len(dataset)} frames from {db_path}.")
     #sampler = StridedSampler(dataset, batch_size = configs.data.prediction_dataset_size, lagtime = configs.data.lagtime, shuffle = False)
-    sampler = TimeLaggedSampler(dataset, batch_size = sample_size, lagtime = configs.data.lagtime, shuffle = configs.training.shuffle)
+    batch_size = 256
+    sampler = TimeLaggedSampler(dataset, batch_size = batch_size, lagtime = configs.data.lagtime, shuffle = configs.training.shuffle)
     dataloader = schnetpack.data.AtomsLoader(dataset, batch_sampler=sampler, num_workers=16, persistent_workers=True)
     #Model
     n_atoms = dataset[0][schnetpack.properties.n_atoms].item()
     #Init and loading model checkpoints
-    batch = next(iter(dataloader))
-    with torch.no_grad():
-        features = model(batch)['scalar_representation']
-        phi = features.reshape(sample_size*2, n_atoms, configs.network.n_final_features)
-        phi_kme = linear_kernel_mean_embedding(phi)
-        phi_X = phi_kme[::2]
-        phi_Y = phi_kme[1::2]
-  
-    return model, batch, (phi_X, phi_Y)
+    phi_X = []
+    phi_Y = []
+    idxs = []
+    processed_samples = 0
+    while processed_samples < sample_size:
+        batch = next(iter(dataloader))
+        processed_samples += batch_size
+        print(f'Processed {processed_samples} samples')
+        with torch.no_grad():
+            features = model(batch)['scalar_representation']
+            phi = features.reshape(batch_size*2, n_atoms, configs.network.n_final_features)
+            phi_kme = linear_kernel_mean_embedding(phi)
+            phi_X.append(phi_kme[::2])
+            phi_Y.append(phi_kme[1::2])
+            idxs.append(batch['_idx'])
+    phi_X = torch.cat(phi_X, dim=0)
+    phi_Y = torch.cat(phi_Y, dim=0)
+    idxs = torch.cat(idxs, dim=0)
+    return model, idxs[:sample_size], (phi_X[:sample_size], phi_Y[:sample_size])
 
 def implied_timescales(eigvals, lagtime):
     return -lagtime/(torch.log(torch.abs(eigvals)))
