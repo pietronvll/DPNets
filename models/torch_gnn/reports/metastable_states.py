@@ -32,7 +32,8 @@ def prepare_koopman_fit(model_path, ckpt_path,  sample_size):
     #Init and loading model checkpoints
     phi_X = []
     phi_Y = []
-    idxs = []
+    idxs_X = []
+    idxs_Y = []
     processed_samples = 0
     while processed_samples < sample_size:
         batch = next(iter(dataloader))
@@ -44,11 +45,14 @@ def prepare_koopman_fit(model_path, ckpt_path,  sample_size):
             phi_kme = linear_kernel_mean_embedding(phi)
             phi_X.append(phi_kme[::2])
             phi_Y.append(phi_kme[1::2])
-            idxs.append(batch['_idx'])
+            idxs_X.append(batch['_idx'][::2])
+            idxs_Y.append(batch['_idx'][1::2])
+
     phi_X = torch.cat(phi_X, dim=0)
     phi_Y = torch.cat(phi_Y, dim=0)
-    idxs = torch.cat(idxs, dim=0)
-    return model, idxs[:sample_size], (phi_X[:sample_size], phi_Y[:sample_size])
+    idxs_X = torch.cat(idxs_X, dim=0)
+    idxs_Y = torch.cat(idxs_Y, dim=0)
+    return model, (idxs_X[:sample_size], idxs_Y[:sample_size]), (phi_X[:sample_size], phi_Y[:sample_size])
 
 def implied_timescales(eigvals, lagtime):
     return -lagtime/(torch.log(torch.abs(eigvals)))

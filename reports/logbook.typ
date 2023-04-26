@@ -57,7 +57,7 @@ $ d_("SW"_p)(PP, QQ):= integral  d_("W"_p)(theta^*_(\# PP), theta^*_(\# QQ)) d t
 where $d theta$ is the uniform measure over the sphere $SS^(q - 1)$ and $theta^*_(\# PP)$ is the one-dimensional push-forward measure for the linear functional $theta^* : RR^q arrow.r RR$ such that $x arrow.r.bar theta^*(x) = angle.l theta, x angle.r$. In practice, the sliced Wasserstein distance is approximated with an empirical average
 $ d_("SW"_p)(PP, QQ) approx 1/J sum_(j = 1)^(J)  d_("W"_p)(theta^*_(j \# PP), theta^*_(j \# QQ)). $
 #date(29, "Mar", 23)
-Today's task is to check the code and try run a training loop.
+Today's task is to check the code and try run a training loop. \
 #date(30, "Mar", 23)
 Yesterday I have corrected some bugs and implemented the MMD with linear kernel as baseline. Some problems so far:
 + Within `JAX` constraints and `jraph`'s interface is a bit hard to compile the `reVAMP` score. So for the moment everything is uncompiled. Possibly moving to `torch` could simplify stuff.
@@ -102,9 +102,14 @@ Setting up the `CUDA` code I would like to have 1 thread for each of the element
 The expression for the Gaussian kernel reads 
 $ macron(X)_(theta nu i) := -1/(n_x n_y sigma^2) sum_(t')G_(theta t') sum_(n') (x_(theta nu i ) - y_(t' n' i)) product_(j = 1)^d k(x_(theta nu j ), y_(t' n' j)). $ \ 
 #date(13, "Apr", 23)
-I decided to refrain from implementing the backward pass in `CUDA` and move on. For the kernel learning project I will just use the linear KME, while for the transfer learning project the forward pass is sufficient.
+I decided to refrain from implementing the backward pass in `CUDA` and move on. For the kernel learning project I will just use the linear KME, while for the transfer learning project the forward pass is sufficient. \
 #date(21, "Apr", 23)
-Back from sickness, I have implemented the neighbour-list caching for marginally faster training speeds. Still hoping to train a good representation for learning the Koopman operator.
+Back from sickness, I have implemented the neighbour-list caching for marginally faster training speeds. Still hoping to train a good representation for learning the Koopman operator. \
 #date(25, "Apr", 23)
-A bit stuck, trying to analyse the trained representation for Chignolin, and get something out of it.
+A bit stuck, trying to analyse the trained representation for Chignolin, and get something out of it. Some preliminary results: both PCR and RRR estimate the slowest transition on a timescale of $lt.tilde 1 "ns"$, while according to the original analysis is on the order of $40 "ns"$ (see table S1 of the supporting material of _How Fast-Folding Proteins Fold_). Re-running the simulation with `lagtime = 20` corresponding to $Delta t approx 4 "ns"$. \ \
+Another note: I am approaching the calculation of the descriptors inefficiently. I should capitalize on the work done with the state interpreter paper. \
+#date(26, "Apr", 23)
+I am analysing the results of the simulations, but it seems I am not even able to distinguish between open/closed states. I am trying to not use any reduced rank estimator.
+
+
 #bibliography("bibliography.bib")

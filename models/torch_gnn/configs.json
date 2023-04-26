@@ -17,7 +17,7 @@
         "epochs": 100,
         "batch_size":192,
         "shuffle": true,
-        "reg": 1e-3,
+        "reg": 1e-2,
         "reg_strategy": "von_neumann"
     },
     "data": {
@@ -25,7 +25,7 @@
         "trajectory": "/home/novelli/data/md_datasets/chignolin-unbiased/CLN025-0-protein-ALL.dcd",
         "cutoff": 6.0,
         "name": "CLN025",
-        "lagtime": 1,
+        "lagtime": 20,
         "prediction_dataset_size": 1024
     },
     "misc": {
