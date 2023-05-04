@@ -1,7 +1,7 @@
 from typing import Any
 import torch
 from koopnet.typing import JsonObj
-from models.torch_gnn.utils.misc import reVAMP_loss, VAMP_2_loss
+from koopnet.torch.DPL import reVAMP_loss, VAMP_2_loss
 from deeptime.util.torch import MLP
 import pytorch_lightning as pl
 

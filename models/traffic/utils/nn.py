@@ -1,110 +1,71 @@
+from typing import Any
 import torch
-from torch_geometric.utils import to_dense_adj, dense_to_sparse
-from torch_geometric.nn.conv import MessagePassing
+import pytorch_lightning as pl
+from koopnet.torch.DPL import VAMP_2_loss, reVAMP_loss, linear_kernel_mean_embedding
+from koopnet.typing import JsonObj
 
+def random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
+    degree = adj_mat.sum(1)
+    inv_degree = torch.pow(degree, -1)
+    inv_degree[torch.isinf(inv_degree)] = 0.
+    return torch.diag(inv_degree).matmul(adj_mat)
 
-class DiffusionConv(MessagePassing):
-    r"""An implementation of the Diffusion Convolution Layer. Credits for the implementation: https://pytorch-geometric-temporal.readthedocs.io/en/latest/_modules/torch_geometric_temporal/nn/recurrent/dcrnn.html.
-    For details see: `"Diffusion Convolutional Recurrent Neural Network:
-    Data-Driven Traffic Forecasting" <https://arxiv.org/abs/1707.01926>`_
+def bidirectional_random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
+    return [random_walk_filter(adj_mat), random_walk_filter(adj_mat.t())]
 
-    Args:
-        in_channels (int): Number of input features.
-        out_channels (int): Number of output features.
-        K (int): Filter size :math:`K`.
-        bias (bool, optional): If set to :obj:`False`, the layer
-            will not learn an additive bias (default :obj:`True`).
-
-    """
-
-    def __init__(self, in_channels, out_channels, K, bias=True):
-        super(DiffusionConv, self).__init__(aggr="add", flow="source_to_target")
-        assert K > 0
-        self.in_channels = in_channels
+class DiffusionConvUnit(torch.nn.Module):
+    def __init__(self, in_channels:int, out_channels:int, num_diffusion_iters:int, filters:list[torch.Tensor], bias:bool=True):
+        self.filters = filters
         self.out_channels = out_channels
-        self.weight = torch.nn.Parameter(torch.Tensor(2, K, in_channels, out_channels))
-
+        self.linear_units = [[torch.nn.Linear(in_channels, out_channels) for _ in range(num_diffusion_iters)] for _ in range(len(filters))]
+        self.num_diffusion_iters = num_diffusion_iters
         if bias:
             self.bias = torch.nn.Parameter(torch.Tensor(out_channels))
+            torch.nn.init.zeros_(self.bias)
         else:
             self.register_parameter("bias", None)
-
-        self.__reset_parameters()
-
-    def __reset_parameters(self):
-        torch.nn.init.xavier_uniform_(self.weight)
-        torch.nn.init.zeros_(self.bias)
-
-def message(self, x_j, norm):
-        return norm.view(-1, 1) * x_j
-
-def forward(
-        self,
-        X: torch.FloatTensor,
-        edge_index: torch.LongTensor,
-        edge_weight: torch.FloatTensor,
-    ) -> torch.FloatTensor:
-        r"""Making a forward pass. If edge weights are not present the forward pass
-        defaults to an unweighted graph.
-
-        Arg types:
-            * **X** (PyTorch Float Tensor) - Node features.
-            * **edge_index** (PyTorch Long Tensor) - Graph edge indices.
-            * **edge_weight** (PyTorch Long Tensor, optional) - Edge weight vector.
-
-        Return types:
-            * **H** (PyTorch Float Tensor) - Hidden state matrix for all nodes.
-        """
-        adj_mat = to_dense_adj(edge_index, edge_attr=edge_weight)
-        adj_mat = adj_mat.reshape(adj_mat.size(1), adj_mat.size(2))
-        deg_out = torch.matmul(
-            adj_mat, torch.ones(size=(adj_mat.size(0), 1)).to(X.device)
-        )
-        deg_out = deg_out.flatten()
-        deg_in = torch.matmul(
-            torch.ones(size=(1, adj_mat.size(0))).to(X.device), adj_mat
-        )
-        deg_in = deg_in.flatten()
-
-        deg_out_inv = torch.reciprocal(deg_out)
-        deg_in_inv = torch.reciprocal(deg_in)
-        row, col = edge_index
-        norm_out = deg_out_inv[row]
-        norm_in = deg_in_inv[row]
-
-        reverse_edge_index = adj_mat.transpose(0, 1)
-        reverse_edge_index, vv = dense_to_sparse(reverse_edge_index)
-
-        Tx_0 = X
-        Tx_1 = X
-        H = torch.matmul(Tx_0, (self.weight[0])[0]) + torch.matmul(
-            Tx_0, (self.weight[1])[0]
-        )
-
-        if self.weight.size(1) > 1:
-            Tx_1_o = self.propagate(edge_index, x=X, norm=norm_out, size=None)
-            Tx_1_i = self.propagate(reverse_edge_index, x=X, norm=norm_in, size=None)
-            H = (
-                H
-                + torch.matmul(Tx_1_o, (self.weight[0])[1])
-                + torch.matmul(Tx_1_i, (self.weight[1])[1])
-            )
-
-        for k in range(2, self.weight.size(1)):
-            Tx_2_o = self.propagate(edge_index, x=Tx_1_o, norm=norm_out, size=None)
-            Tx_2_o = 2.0 * Tx_2_o - Tx_0
-            Tx_2_i = self.propagate(
-                reverse_edge_index, x=Tx_1_i, norm=norm_in, size=None
-            )
-            Tx_2_i = 2.0 * Tx_2_i - Tx_0
-            H = (
-                H
-                + torch.matmul(Tx_2_o, (self.weight[0])[k])
-                + torch.matmul(Tx_2_i, (self.weight[1])[k])
-            )
-            Tx_0, Tx_1_o, Tx_1_i = Tx_1, Tx_2_o, Tx_2_i
-
+    def forward(self, traj:torch.Tensor) -> torch.Tensor:
+        #traj is of shape (num_snapshots, num_nodes, in_channels)
+        H = torch.zeros((traj.shape[:-1], self.out_channels), device=traj.device, dtype=traj.dtype)
+        for k in range(self.num_diffusion_iters):
+            if k == 0:
+                aux_vars = [traj for _ in range(len(self.filters))]
+            else:
+                for j, filter in enumerate(self.filters):
+                    aux_vars[j] = torch.einsum("TNd, MN -> TMd", aux_vars[j], filter)
+            for j, filter in enumerate(self.filters):
+                H += self.linear_units[j][k](aux_vars[j])
         if self.bias is not None:
             H += self.bias
-
         return H
+
+class DiffusionConvNet(torch.nn.Module):
+    def __init__(self, num_units:int, in_channels:int, out_channels:int, num_diffusion_iters:int, filters:list[torch.Tensor], bias:bool=True):
+        super().__init__()
+        self.conv_units = [DiffusionConvUnit(in_channels, out_channels, num_diffusion_iters, filters, bias) for _ in range(num_units)]
+    def forward(self, traj:torch.Tensor) -> torch.Tensor:
+        #traj is of shape (num_snapshots, num_nodes, in_channels)
+        for unit_idx, conv_unit in enumerate(self.conv_units):
+            traj = conv_unit(traj)
+            if unit_idx < len(self.conv_units) - 1:
+                traj = torch.nn.functional.relu(traj)
+        return traj
+
+class KoopmanDiffConv(pl.LightningModule):
+    def __init__(self, configs: JsonObj, adj_mat: torch.Tensor, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
+        super().__init__()
+        self.n_sensors = n_sensors
+        self.configs = configs
+        filters = bidirectional_random_walk_filter(adj_mat)
+        self.net = DiffusionConvNet(configs.net.num_units, in_channels, configs.net.out_channels, configs.net.num_diffusion_iters, filters, configs.net.bias)
+        self.optimizer = optimizer
+        self.optim_kwargs = optim_kargs
+        self.save_hyperparameters()
+    def forward(self, traj: torch.Tensor) -> torch.Tensor:
+        return self.net(traj)
+    def training_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
+        for traj in batch:
+            H = self.net(traj)
+            feats = linear_kernel_mean_embedding(H)
+            for dt in range(1, )
+            
