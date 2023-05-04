@@ -3,9 +3,9 @@ import wandb
 from koopnet.io import load_json
 from koopnet.typing import JsonObj
 from koopnet.feature_learning import reVAMP, VAMP_2
-from models.gnn.utils.nets import GraphNet
-from models.gnn.utils.io import trajectory_to_graphs_list, graph_batcher
-from models.gnn.utils.kernels import linear_MMD
+from models.jax_gnn.utils.nets import GraphNet
+from models.jax_gnn.utils.io import trajectory_to_graphs_list, graph_batcher
+from models.jax_gnn.utils.kernels import linear_MMD
 from flax.training.train_state import TrainState
 import optax
 import jax

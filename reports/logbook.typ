@@ -109,7 +109,15 @@ Back from sickness, I have implemented the neighbour-list caching for marginally
 A bit stuck, trying to analyse the trained representation for Chignolin, and get something out of it. Some preliminary results: both PCR and RRR estimate the slowest transition on a timescale of $lt.tilde 1 "ns"$, while according to the original analysis is on the order of $40 "ns"$ (see table S1 of the supporting material of _How Fast-Folding Proteins Fold_). Re-running the simulation with `lagtime = 20` corresponding to $Delta t approx 4 "ns"$. \ \
 Another note: I am approaching the calculation of the descriptors inefficiently. I should capitalize on the work done with the state interpreter paper. \
 #date(26, "Apr", 23)
-I am analysing the results of the simulations, but it seems I am not even able to distinguish between open/closed states. I am trying to not use any reduced rank estimator.
+I am analysing the results of the simulations, but it seems I am not even able to distinguish between open/closed states. I am trying to not use any reduced rank estimator. \
+#date(27, "Apr", 23)
+The results on the graph NN works beautifully. Need to load the checkpoints online as a backup. Adding an example to compare the classical `VAMP` score with ours. \
+#date(28, "Apr", 23)
+This morning I have implemented the `VAMP` vs. `reVAMP` for the simple square root model considered in the library `deeptime`. The classical VAMP score eventually fails and does not train, while our reVAMP is much more stable. Side note: I would like to start using `JAX` again, maybe on the next experiment. Also, I need to refactor sliglhtly the codebase. \
+#date(4, "May", 23)
+Haven't wrote for some days, but kept working. Summary of main edits in the past days: 
++ Added a continuous-time version for the GNN experiment. Running a training loop now, monitoring from wandb. The loss is not going down noticeably, possibly I need to tune the $Delta t$ to promote numerical stability.
++ Adding now an example for traffic forecasting.
 
 
 #bibliography("bibliography.bib")

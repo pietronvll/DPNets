@@ -1,3 +1,4 @@
+import copy
 import schnetpack
 from koopnet.typing import JsonObj
 import torch
@@ -73,7 +74,103 @@ class DeepGraphKernel(pl.LightningModule):
             'val/lambda1': in_vals[0],
             'val/lambda2': in_vals[1]
         }
-        self.log_dict(logging_dict)
+        self.log_dict(logging_dict, sync_dist=True)
+    
+    def configure_optimizers(self):
+        optimizer = self.optimizer(
+            params=self.parameters(), **self.optim_kwargs
+        )
+        return optimizer
+
+class ContinuousTimeDeepGraphKernel(pl.LightningModule):
+    def __init__(self, configs: JsonObj, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any], dt: float = 1.0):
+        super().__init__()
+        self.schnet = SchNet(configs)        
+        self.n_atoms = n_atoms
+        self.configs = configs
+        self.optimizer = optimizer
+        self.optim_kwargs = optim_kargs
+        self.dt = dt
+        self.save_hyperparameters()
+
+    def forward(self, inputs: dict[str, torch.Tensor]) -> dict[str, torch.Tensor]:
+        return self.schnet(inputs) 
+
+    def training_step(self, batch, batch_idx):
+        positions = batch.pop(schnetpack.properties.R)
+        batch_size = self.configs.training.batch_size
+        def features(positions:torch.Tensor, batch_dict: dict) -> torch.Tensor:
+            batch_dict[schnetpack.properties.R] = positions
+            features = self.schnet(batch_dict)['scalar_representation']       
+            phi = features.reshape(batch_size*2, self.n_atoms, self.configs.network.n_final_features)
+            phi_kme = linear_kernel_mean_embedding(phi)
+            phi_X = phi_kme[::2]
+            return phi_X
+        phi_X = features(positions, batch)
+        R = positions.reshape(-1, self.n_atoms, 3)
+        X = R[::2]
+        Y = R[1::2]
+        dX = ((Y - X)/self.dt)
+        dXY = torch.zeros((2*batch_size, *dX.shape[1:]), device=dX.device, dtype=dX.dtype, requires_grad=False)
+        dXY[::2] = dX
+        _, dphi = torch.autograd.functional.jvp(lambda x: features(x, batch), positions, dXY.reshape(-1, 3), strict=True)
+        norm_cov = (batch_size)**-1.0
+        in_cov = norm_cov*(phi_X.T @ phi_X)
+        out_cov = torch.eye(in_cov.shape[0], device=in_cov.device, dtype=in_cov.dtype, requires_grad=False)
+        cross_cov = norm_cov*(phi_X.T @ dphi)
+        
+        revamp =  reVAMP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
+        if batch_idx % self.configs.training.log_every == 0:
+            revamp_noreg =  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
+            vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+            in_vals = torch.linalg.eigvalsh(in_cov)
+            in_vals = in_vals.clamp(min=0).sort(descending=True).values
+            logging_dict = {
+                'train/revamp_noreg': revamp_noreg, 
+                'train/vamp2': vamp2,
+                'train/lambda1': in_vals[0],
+                'train/lambda2': in_vals[1]
+            }
+            self.log_dict(logging_dict)
+        return revamp
+
+    def validation_step(self, batch, batch_idx):
+        positions = batch.pop(schnetpack.properties.R)
+        batch_size = self.configs.training.batch_size
+        def features(positions:torch.Tensor, batch_dict: dict) -> torch.Tensor:
+            batch_dict[schnetpack.properties.R] = positions
+            features = self.schnet(batch_dict)['scalar_representation']       
+            phi = features.reshape(batch_size*2, self.n_atoms, self.configs.network.n_final_features)
+            phi_kme = linear_kernel_mean_embedding(phi)
+            phi_X = phi_kme[::2]
+            return phi_X
+        phi_X = features(positions, batch)
+        R = positions.reshape(-1, self.n_atoms, 3)
+        X = R[::2] 
+        Y = R[1::2]
+        dX = ((Y - X)/self.dt)
+        dXY = torch.zeros((2*batch_size, *dX.shape[1:]), device=dX.device, dtype=dX.dtype, requires_grad=False)
+        dXY[::2] = dX
+        _, dphi = torch.autograd.functional.jvp(lambda x: features(x, batch), positions, dXY.reshape(-1, 3), strict=True)
+
+        norm_cov = (batch_size)**-1.0
+        in_cov = norm_cov*(phi_X.T @ phi_X)
+        out_cov = torch.eye(in_cov.shape[0], device=in_cov.device, dtype=in_cov.dtype, requires_grad=False)
+        cross_cov = norm_cov*(phi_X.T @ dphi)
+
+        revamp_noreg =  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
+        vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+
+        in_vals = torch.linalg.eigvalsh(in_cov)
+        in_vals = in_vals.clamp(min=0).sort(descending=True).values
+
+        logging_dict = {
+            'val/vamp2': vamp2, 
+            'val/revamp_noreg': revamp_noreg,
+            'val/lambda1': in_vals[0],
+            'val/lambda2': in_vals[1]
+        }
+        self.log_dict(logging_dict, sync_dist=True)
     
     def configure_optimizers(self):
         optimizer = self.optimizer(

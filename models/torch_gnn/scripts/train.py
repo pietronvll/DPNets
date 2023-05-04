@@ -1,7 +1,7 @@
 from koopnet.typing import JsonObj
 from koopnet.io import load_json
 from models.torch_gnn.utils.io import TimeLaggedSampler
-from models.torch_gnn.utils.nn import DeepGraphKernel
+from models.torch_gnn.utils.nn import DeepGraphKernel, ContinuousTimeDeepGraphKernel
 import pytorch_lightning as pl
 import os
 import logging
@@ -23,7 +23,7 @@ def loop(configs: JsonObj, db_path: os.PathLike, ckpt_path: os.PathLike):
     optim_kwargs = {'lr': configs.opt.learning_rate}
     #Model
     n_atoms = dataset[0][schnetpack.properties.n_atoms].item()
-    model = DeepGraphKernel(configs, n_atoms, optimizer, optim_kargs=optim_kwargs)
+    model = ContinuousTimeDeepGraphKernel(configs, n_atoms, optimizer, optim_kargs=optim_kwargs, dt = configs.data.dt)
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
     ckpt_callback = pl.callbacks.ModelCheckpoint(
@@ -36,7 +36,7 @@ def loop(configs: JsonObj, db_path: os.PathLike, ckpt_path: os.PathLike):
 
     trainer = pl.Trainer(
         accelerator='gpu', 
-        strategy="ddp_find_unused_parameters_false",
+        devices=1,
         logger=logger, 
         max_epochs=configs.training.epochs, 
         log_every_n_steps=configs.training.log_every,

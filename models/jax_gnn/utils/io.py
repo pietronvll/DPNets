@@ -10,7 +10,7 @@ from jax._src.prng import PRNGKeyArray
 import numpy as np
 import jraph
 import MDAnalysis as mda
-from models.gnn.utils.typing import GraphSize, SegmentedArray
+from models.jax_gnn.utils.typing import GraphSize, SegmentedArray
 import logging
 from tqdm import tqdm
 

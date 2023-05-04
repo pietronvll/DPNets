@@ -9,24 +9,29 @@ def fro_norm(M:Float[torch.Tensor, 'd d']) -> Float:
      return torch.linalg.norm(M, ord='fro')
 
 def inv_sqrt(M:Float[torch.Tensor, 'd d'], epsilon:float=1e-6, strategy:str = 'tikhonov') -> Float[torch.Tensor, 'd d']:
-     vals, vecs = torch.linalg.eigh(M)
-     if strategy == 'tikhonov':
-          inv_sqrt_vals = torch.diag((vals + epsilon)**(-0.5))
-     elif strategy == 'trunc':     
-          inv_sqrt_vals = torch.diag(torch.clip(vals, a_min=epsilon)**(-0.5))
-     return torch.linalg.multi_dot([vecs.T, inv_sqrt_vals, vecs]) 
+    vals, vecs = torch.linalg.eigh(M)
+    if strategy == 'tikhonov':
+        inv_sqrt_vals = torch.diag((vals + epsilon)**(-0.5))
+    elif strategy == 'clip':     
+        inv_sqrt_vals = torch.diag(torch.clip(vals, min=epsilon)**(-0.5))
+    elif strategy == 'trunc':
+        mask = vals > epsilon
+        inv_sqrt_vals = torch.diag(vals[mask]**(-0.5))
+        vecs = vecs[:, mask]
+    return torch.linalg.multi_dot([vecs, inv_sqrt_vals, vecs.T]) 
 
 def VAMP_2_loss(
     in_K: Float[torch.Tensor, 'd d'],
     out_K: Float[torch.Tensor, 'd d'],
     cross_K: Float[torch.Tensor, 'd d'],
-    strategy: str = 'tikhonov'
+    strategy: str = 'tikhonov',
+    epsilon: float = 1e-6
     ) -> Float:
     if strategy == 'pinv':
         M = torch.linalg.multi_dot([torch.linalg.pinv(in_K), cross_K, torch.linalg.pinv(out_K), cross_K.T])
         return -1.0*torch.trace(M)
     else:
-        M = torch.linalg.multi_dot([inv_sqrt(in_K, strategy=strategy), cross_K, inv_sqrt(out_K, strategy=strategy)])
+        M = torch.linalg.multi_dot([inv_sqrt(in_K, strategy=strategy, epsilon=epsilon), cross_K, inv_sqrt(out_K, strategy=strategy, epsilon = epsilon)])
         return -1.0*fro_norm(M)**2
 
 def reVAMP_loss(
