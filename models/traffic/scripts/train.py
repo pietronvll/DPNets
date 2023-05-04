@@ -53,7 +53,6 @@ def loop(configs, db_path, ckpt_path):
         max_epochs=configs.training.epochs, 
         log_every_n_steps=configs.training.log_every,
         callbacks=[ckpt_callback],
-        limit_val_batches = 10,
         val_check_interval = configs.training.log_every
         )
     trainer.fit(model, dataloader, val_dataloaders=val_dataloader)

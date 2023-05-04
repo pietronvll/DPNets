@@ -36,7 +36,7 @@ def loop(configs: JsonObj, db_path: os.PathLike, ckpt_path: os.PathLike):
 
     trainer = pl.Trainer(
         accelerator='gpu', 
-        devices=1,
+        devices=[1],
         logger=logger, 
         max_epochs=configs.training.epochs, 
         log_every_n_steps=configs.training.log_every,

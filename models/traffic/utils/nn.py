@@ -145,6 +145,8 @@ class KoopmanDiffConv(pl.LightningModule):
         logging_dict = {
             'val/avg_revamp_noreg': revamp_noreg/self.configs.net.window, 
             'val/avg_vamp2': vamp2/self.configs.net.window,
+            'val/phi_avg': phi_test.mean(),
+            'val/phi_std': phi_test.std(),
             # 'val/mae': test_mae,
             # 'val/mape': test_mape,
             # 'val/rmse': test_rmse,
