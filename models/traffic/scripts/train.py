@@ -1,17 +1,17 @@
+from koopnet.io import load_json
 import os
 import logging
 
 import torch
 import pytorch_lightning as pl
-from koopnet.io import load_json
-from koopnet.typing import JsonObj
 from models.traffic.utils.io import METR_LA
 from models.traffic.utils.nn import KoopmanDiffConv
 
 def loop(configs, db_path, ckpt_path):
     #Data loading
-
-    dataset = METR_LA(db_path)
+    device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
+    dataset = METR_LA(db_path, device)
+    logging.info(f"Data shape is {dataset.node_features.shape}")
 
     num_samples = len(dataset)
     num_test = round(num_samples * 0.2)
@@ -27,19 +27,19 @@ def loop(configs, db_path, ckpt_path):
     val_dataset = torch.utils.data.Subset(dataset, val_idxs) #Currently not used
     test_dataset = torch.utils.data.Subset(dataset, test_idxs)
     
-    dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = False)
+    dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = False, )
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = len(val_dataset), shuffle = False)
 
     #Optimizer
     optimizer = torch.optim.Adam
     optim_kwargs = {'lr': configs.opt.learning_rate}
     #Model
-    model = KoopmanDiffConv(configs, dataset.adj_mat, dataset.n_sensors, dataset.n_features, optimizer, optim_kargs=optim_kwargs)
+    model = KoopmanDiffConv(configs, train_dataset, dataset.n_sensors, dataset.n_features, optimizer, optim_kargs=optim_kwargs)
 
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
     ckpt_callback = pl.callbacks.ModelCheckpoint(
-        monitor='val/vamp2',
+        monitor='val/avg_vamp2',
         dirpath = ckpt_path,
         mode = 'max', 
         save_top_k = 5, 
@@ -48,7 +48,7 @@ def loop(configs, db_path, ckpt_path):
 
     trainer = pl.Trainer(
         accelerator='gpu', 
-        devices=1,
+        devices=[0],
         logger=logger, 
         max_epochs=configs.training.epochs, 
         log_every_n_steps=configs.training.log_every,

@@ -1,5 +1,10 @@
 {
+    "wandb": {
+        "project_name": "traffic",
+        "entity": "csml"
+    },
     "net": {
+        "window": 12,
         "num_units": 3,
         "hidden_channels": 32,
         "out_channels": 16,
@@ -7,9 +12,21 @@
         "bias": true
     },
     "training": {
-        "batch_size": 1024
+        "batch_size": 32,
+        "epochs": 10,
+        "log_every": 10,
+        "reg": 1e-2,
+        "reg_strategy": "von_neumann"
     },
     "opt": {
-        "learning_rate": 1e-2
+        "learning_rate": 1e-3
+    },
+    "validation": {
+        "num_forward_steps": 12,
+        "reg": 1e-7,
+        "rank": null
+    },
+    "misc": {
+        "logging_level": "INFO"
     }
 }

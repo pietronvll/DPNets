@@ -44,7 +44,7 @@ def postprocess_data(path: os.PathLike):
     stds = np.std(X, axis=(0, 1))
     X = X / stds.reshape(1, 1, -1)
     #Save A and X with savez, where A is the adjacency matrix and X is the node features
-    np.savez(os.path.join(path, "metr_LA.npz"), adj_matrix=A, node_features=X)
+    np.savez(os.path.join(path, "metr_LA.npz"), adj_mat=A, node_features=X)
 
 def cleanup(path: os.PathLike):
     #Remove the files adj_mat.npy, node_values.npy and METR-LA.zip from path
