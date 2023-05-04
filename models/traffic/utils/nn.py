@@ -34,13 +34,13 @@ class DiffusionConvUnit(torch.nn.Module):
             self.register_parameter("bias", None)            
     def forward(self, traj:torch.Tensor) -> torch.Tensor:
         #traj is of shape (num_snapshots, num_nodes, in_channels)
-        H = torch.zeros(traj.shape[:-1]+ (self.out_channels, ), device=traj.device, dtype=traj.dtype)
+        H = torch.zeros(traj.shape[:-1] + (self.out_channels, ), device=traj.device, dtype=traj.dtype)
         for k in range(self.num_diffusion_iters):
             if k == 0:
                 aux_vars = [traj for _ in range(len(self.filters))]
             else:
                 for j, filter in enumerate(self.filters):
-                    aux_vars[j] = torch.einsum("TNd, MN -> TMd", aux_vars[j], filter)
+                    aux_vars[j] = torch.einsum("bTNd, MN -> bTMd", aux_vars[j], filter)
             for j, filter in enumerate(self.filters):
                 H += self.linear_units[j][k](aux_vars[j])
         if self.bias is not None:
@@ -72,12 +72,11 @@ class DiffusionConvNet(torch.nn.Module):
         return traj
 
 class KoopmanDiffConv(pl.LightningModule):
-    def __init__(self, configs: JsonObj, training_data: torch.utils.data.Dataset, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
+    def __init__(self, configs: JsonObj, adj_mat: torch.Tensor, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
         super().__init__()
         self.n_sensors = n_sensors
         self.configs = configs
-        self.training_data = training_data
-        filters = bidirectional_random_walk_filter(self.training_data.dataset.adj_mat)
+        filters = bidirectional_random_walk_filter(adj_mat)
         self.net = DiffusionConvNet(configs, in_channels, filters)
         self.optimizer = optimizer
         self.optim_kwargs = optim_kargs
@@ -88,27 +87,28 @@ class KoopmanDiffConv(pl.LightningModule):
     
     def training_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
         H = self.net(batch)
-        feats = linear_kernel_mean_embedding(H)
-        in_feats = feats[:self.configs.net.window]
-        in_cov = bcov(in_feats, in_feats)
         loss = 0.0
         if batch_idx % self.configs.training.log_every == 0:
             revamp_noreg = 0.0
             vamp2 = 0.0
-        for dt in range(self.configs.net.window):
-            out_feats = feats[dt:self.configs.net.window+dt]
+        in_feats = linear_kernel_mean_embedding(H[:, 0,...])
+        in_cov = bcov(in_feats, in_feats)
+        for dt in range(1, self.configs.net.window):
+            out_feats = linear_kernel_mean_embedding(H[:,dt,...])
             out_cov = bcov(out_feats, out_feats)
             cross_cov = bcov(in_feats, out_feats)
-            loss += reVAMP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
+            loss_dt = reVAMP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
+            loss += loss_dt
+
             if batch_idx % self.configs.training.log_every == 0:
-                revamp_noreg +=  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
-                vamp2 += -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
-        loss /= self.configs.net.window
+                revamp_noreg +=  -1.0*(reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0))
+                vamp2 += -1.0*(VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv'))
+        loss /= (self.configs.net.window - 1)
         
         if batch_idx % self.configs.training.log_every == 0:
             logging_dict = {
-                'train/avg_revamp_noreg': revamp_noreg/self.configs.net.window, 
-                'train/avg_vamp2': vamp2/self.configs.net.window,
+                'train/avg_revamp_noreg': revamp_noreg/(self.configs.net.window-1), 
+                'train/avg_vamp2': vamp2/(self.configs.net.window-1),
             }
             self.log_dict(logging_dict)
         return loss
@@ -116,7 +116,7 @@ class KoopmanDiffConv(pl.LightningModule):
     def validation_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
         # steps = self.configs.validation.num_forward_steps
         # rank = self.configs.validation.rank
-        phi_test = linear_kernel_mean_embedding(self.net(batch))
+        H_test = self.net(batch)
         # phi_X_train = linear_kernel_mean_embedding(self.net(self.training_data[:-1]))       
         # cov_X_train = bcov(phi_X_train, phi_X_train)
         # estimator = tikhonov_regression(cov_X_train, tikhonov_reg = self.configs.validation.reg)
@@ -131,22 +131,22 @@ class KoopmanDiffConv(pl.LightningModule):
         # test_mape = mape(Y_pred, Y_test)
         # test_rmse = rmse(Y_pred, Y_test)
 
-        in_feats = phi_test[:self.configs.net.window]
+        in_feats = linear_kernel_mean_embedding(H_test[:, 0,...])
         in_cov = bcov(in_feats, in_feats)
         revamp_noreg = 0.0
         vamp2 = 0.0
-        for dt in range(self.configs.net.window):
-            out_feats = phi_test[dt:self.configs.net.window+dt]
+        for dt in range(1, self.configs.net.window):
+            out_feats = linear_kernel_mean_embedding(H_test[:,dt,...])
             out_cov = bcov(out_feats, out_feats)
             cross_cov = bcov(in_feats, out_feats)
-            revamp_noreg +=  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
-            vamp2 += -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+            revamp_noreg +=  -1.0*(reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0))
+            vamp2 += -1.0*(VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv'))
         
         logging_dict = {
-            'val/avg_revamp_noreg': revamp_noreg/self.configs.net.window, 
-            'val/avg_vamp2': vamp2/self.configs.net.window,
-            'val/phi_avg': phi_test.mean(),
-            'val/phi_std': phi_test.std(),
+            'val/avg_revamp_noreg': revamp_noreg/(self.configs.net.window - 1), 
+            'val/avg_vamp2': vamp2/(self.configs.net.window - 1),
+            'val/phi_avg': H_test.mean(),
+            'val/phi_std': H_test.std(),
             # 'val/mae': test_mae,
             # 'val/mape': test_mape,
             # 'val/rmse': test_rmse,

@@ -12,9 +12,9 @@
         "bias": false
     },
     "training": {
-        "batch_size": 512,
+        "batch_size": 48,
         "epochs": 100,
-        "log_every": 10,
+        "log_every": 20,
         "reg": 1e-2,
         "reg_strategy": "von_neumann"
     },
