@@ -44,9 +44,21 @@ class DiffusionConvUnit(torch.nn.Module):
         return H
 
 class DiffusionConvNet(torch.nn.Module):
-    def __init__(self, num_units:int, in_channels:int, out_channels:int, num_diffusion_iters:int, filters:list[torch.Tensor], bias:bool=True):
+    def __init__(self, configs: JsonObj, in_channels:int, filters:list[torch.Tensor]):
         super().__init__()
-        self.conv_units = [DiffusionConvUnit(in_channels, out_channels, num_diffusion_iters, filters, bias) for _ in range(num_units)]
+        out_channels = configs.net.out_channels
+        num_diffusion_iters = configs.net.num_diffusion_iters
+        num_units = configs.net.num_units
+        bias = configs.net.bias
+        if num_units == 1:
+            self.conv_units = [DiffusionConvUnit(in_channels, out_channels, num_diffusion_iters, filters, bias)]
+        else:
+            hidden_channels = configs.net.hidden_channels
+            self.conv_units = [DiffusionConvUnit(in_channels, hidden_channels, num_diffusion_iters, filters, bias)]
+            if num_units > 2:
+                self.conv_units += [DiffusionConvUnit(hidden_channels, hidden_channels, num_diffusion_iters, filters, bias) for _ in range(num_units - 2)]
+            self.conv_units.append(DiffusionConvUnit(hidden_channels, out_channels, num_diffusion_iters, filters, bias))
+
     def forward(self, traj:torch.Tensor) -> torch.Tensor:
         #traj is of shape (num_snapshots, num_nodes, in_channels)
         for unit_idx, conv_unit in enumerate(self.conv_units):
@@ -61,7 +73,7 @@ class KoopmanDiffConv(pl.LightningModule):
         self.n_sensors = n_sensors
         self.configs = configs
         filters = bidirectional_random_walk_filter(adj_mat)
-        self.net = DiffusionConvNet(configs.net.num_units, in_channels, configs.net.out_channels, configs.net.num_diffusion_iters, filters, configs.net.bias)
+        self.net = DiffusionConvNet(configs, in_channels, filters)
         self.optimizer = optimizer
         self.optim_kwargs = optim_kargs
         self.save_hyperparameters()

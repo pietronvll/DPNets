@@ -1,0 +1,15 @@
+{
+    "net": {
+        "num_units": 3,
+        "hidden_channels": 32,
+        "out_channels": 16,
+        "num_diffusion_iters": 128,
+        "bias": true
+    },
+    "training": {
+        "batch_size": 1024
+    },
+    "opt": {
+        "learning_rate": 1e-2
+    }
+}
