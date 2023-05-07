@@ -10,8 +10,10 @@ from models.traffic.utils.nn import KoopmanDiffConv
 def loop(configs, db_path, ckpt_path):
     #Data loading
     device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
+
     train_dataset = METR_LA(db_path, device, window=configs.net.window, split='train')
     val_dataset = METR_LA(db_path, device, window=configs.net.window, split='val')
+    logging.info(f"The size of the training dataset is {train_dataset.node_features.element_size() * train_dataset.node_features.nelement()/1e6} MB")
     
     dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = False)
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 48, shuffle = False)
@@ -24,13 +26,13 @@ def loop(configs, db_path, ckpt_path):
 
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
-    ckpt_callback = pl.callbacks.ModelCheckpoint(
-        monitor='val/avg_vamp2',
-        dirpath = ckpt_path,
-        mode = 'max', 
-        save_top_k = 5, 
-        save_last = True
-    )
+    # ckpt_callback = pl.callbacks.ModelCheckpoint(
+    #     monitor='val/avg_vamp2',
+    #     dirpath = ckpt_path,
+    #     mode = 'max', 
+    #     save_top_k = 5, 
+    #     save_last = True
+    # )
 
     trainer = pl.Trainer(
         accelerator='gpu', 
@@ -38,7 +40,7 @@ def loop(configs, db_path, ckpt_path):
         logger=logger, 
         max_epochs=configs.training.epochs, 
         log_every_n_steps=configs.training.log_every,
-        callbacks=[ckpt_callback],
+        #callbacks=[ckpt_callback],
         val_check_interval = configs.training.log_every
         )
     trainer.fit(model, dataloader, val_dataloaders=val_dataloader)

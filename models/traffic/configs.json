@@ -6,20 +6,20 @@
     "net": {
         "window": 12,
         "num_units": 3,
-        "hidden_channels": 32,
+        "hidden_channels": 8,
         "out_channels": 16,
-        "num_diffusion_iters": 128,
+        "num_diffusion_iters": 64,
         "bias": false
     },
     "training": {
-        "batch_size": 48,
+        "batch_size": 256,
         "epochs": 100,
-        "log_every": 20,
+        "log_every": 1,
         "reg": 1e-2,
         "reg_strategy": "von_neumann"
     },
     "opt": {
-        "learning_rate": 1e-4
+        "learning_rate": 1e-3
     },
     "validation": {
         "num_forward_steps": 12,
