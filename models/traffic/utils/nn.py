@@ -8,31 +8,10 @@ from kooplearn.torch.estimators import tikhonov_regression
 from models.traffic.utils.metrics import mae, mape, rmse, multi_step_batch_predict
 
 def random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
-    degree = adj_mat.sum(1)
-    inv_degree = torch.pow(degree, -1)
+    out_degree = adj_mat.sum(1)
+    inv_degree = torch.pow(out_degree, -1)
     inv_degree[torch.isinf(inv_degree)] = 0.
-    return torch.diag(inv_degree).matmul(adj_mat)
-
-#Fix this!!
-def calculate_random_walk_matrix(adj_mx):
-    adj_mx = sp.coo_matrix(adj_mx)
-    d = np.array(adj_mx.sum(1))
-    d_inv = np.power(d, -1).flatten()
-    d_inv[np.isinf(d_inv)] = 0.
-    d_mat_inv = sp.diags(d_inv)
-    random_walk_mx = d_mat_inv.dot(adj_mx).tocoo()
-    return random_walk_mx
-
-def _build_sparse_matrix(L):
-    """
-    build pytorch sparse tensor from scipy sparse matrix
-    reference: https://stackoverflow.com/questions/50665141
-    :return:
-    """
-    shape = L.shape
-    i = torch.LongTensor(np.vstack((L.row, L.col)).astype(int))
-    v = torch.FloatTensor(L.data)
-    return torch.sparse.FloatTensor(i, v, torch.Size(shape))
+    return torch.diag(inv_degree).matmul(adj_mat).to_sparse()
 
 def bidirectional_random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
     return [random_walk_filter(adj_mat), random_walk_filter(adj_mat.t())]
@@ -41,67 +20,27 @@ def bcov(in_feats: torch.Tensor, out_feats: torch.Tensor) -> torch.Tensor:
     #Both in_feats and out_feats have dimension (num_samples, num_feats)
     return torch.bmm(in_feats.unsqueeze(2), out_feats.unsqueeze(1)).mean(0)
 
-class DiffusionConvUnit(torch.nn.Module):
-    def __init__(self, in_channels:int, out_channels:int, num_diffusion_iters:int, filters:list[torch.Tensor], bias:bool=True):
-        super().__init__()
-        self.filters = filters
-        self.out_channels = out_channels
-        self.linear_units = torch.nn.ModuleList([torch.nn.ModuleList([torch.nn.Linear(in_channels, out_channels) for _ in range(num_diffusion_iters)]) for _ in range(len(filters))])
-        self.num_diffusion_iters = num_diffusion_iters
-        if bias:
-            self.bias = torch.nn.Parameter(torch.Tensor(out_channels))
-            torch.nn.init.zeros_(self.bias)
-        else:
-            self.register_parameter("bias", None)            
-    def forward(self, traj:torch.Tensor) -> torch.Tensor:
-        #traj is of shape (num_snapshots, num_nodes, in_channels)
-        H = torch.zeros(traj.shape[:-1] + (self.out_channels, ), device=traj.device, dtype=traj.dtype)
-        for k in range(self.num_diffusion_iters):
-            if k == 0:
-                aux_vars = [traj for _ in range(len(self.filters))]
-            else:
-                for j, filter in enumerate(self.filters):
-                    aux_vars[j] = torch.einsum("bTNd, MN -> bTMd", aux_vars[j], filter)
-            aux_vars_size = aux_vars[0].element_size() * aux_vars[0].nelement()/1e6
-            aux_vars_size += aux_vars[1].element_size() * aux_vars[1].nelement()/1e6
-            for j, filter in enumerate(self.filters):
-                H += self.linear_units[j][k](aux_vars[j])
-        
-        if self.bias is not None:
-            H += self.bias
-        return H
-
-class DiffusionConvNet(torch.nn.Module):
-    def __init__(self, configs: JsonObj, in_channels:int, filters:list[torch.Tensor]):
-        super().__init__()
-        out_channels = configs.net.out_channels
-        num_diffusion_iters = configs.net.num_diffusion_iters
-        num_units = configs.net.num_units
-        bias = configs.net.bias
-        if num_units == 1:
-            conv_units = [DiffusionConvUnit(in_channels, out_channels, num_diffusion_iters, filters, bias)]
-        else:
-            hidden_channels = configs.net.hidden_channels
-            conv_units = [DiffusionConvUnit(in_channels, hidden_channels, num_diffusion_iters, filters, bias)]
-            if num_units > 2:
-                conv_units += [DiffusionConvUnit(hidden_channels, hidden_channels, num_diffusion_iters, filters, bias) for _ in range(num_units - 2)]
-            conv_units.append(DiffusionConvUnit(hidden_channels, out_channels, num_diffusion_iters, filters, bias))
-        self.conv_units = torch.nn.ModuleList(conv_units)
-    def forward(self, traj:torch.Tensor) -> torch.Tensor:
-        #traj is of shape (num_snapshots, num_nodes, in_channels)
-        for unit_idx, conv_unit in enumerate(self.conv_units):
-            traj = conv_unit(traj)
-            if unit_idx < len(self.conv_units) - 1:
-                traj = torch.nn.functional.relu(traj)
-        return traj
-
 class KoopmanDiffConv(pl.LightningModule):
     def __init__(self, configs: JsonObj, adj_mat: torch.Tensor, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
         super().__init__()
         self.n_sensors = n_sensors
         self.configs = configs
         filters = bidirectional_random_walk_filter(adj_mat)
-        self.net = DiffusionConvNet(configs, in_channels, filters)
+        out_channels = configs.net.out_channels
+        num_diffusion_iters = configs.net.num_diffusion_iters
+        num_units = configs.net.num_units
+        bias = configs.net.bias
+
+        if num_units == 1:
+            conv_units = [DiffusionGraphConv(filters, in_channels, n_sensors, num_diffusion_iters, out_channels, bias)]
+        else:
+            hidden_channels = configs.net.hidden_channels
+            conv_units = [DiffusionGraphConv(filters, in_channels, n_sensors, num_diffusion_iters, hidden_channels, bias), torch.nn.ReLU()]
+            if num_units > 2:
+                conv_units += [mod for _ in range(num_units - 2) for mod in (DiffusionGraphConv(hidden_channels, hidden_channels, num_diffusion_iters, filters, bias), torch.nn.ReLU())]
+            conv_units.append(DiffusionGraphConv(filters, hidden_channels, n_sensors, num_diffusion_iters, out_channels, bias))
+
+        self.net = torch.nn.Sequential(*conv_units) 
         self.optimizer = optimizer
         self.optim_kwargs = optim_kargs
         self.save_hyperparameters()
@@ -187,29 +126,33 @@ class KoopmanDiffConv(pl.LightningModule):
 
 class DiffusionGraphConv(torch.nn.Module):
     #Adapted from to https://github.com/xlwang233/pytorch-DCRNN
-    def __init__(self, supports, input_dim, hid_dim, num_nodes, max_diffusion_step, output_dim, bias_start=0.0):
+    def __init__(self, supports, input_dim, num_nodes, max_diffusion_step, output_dim, bias = False, bias_start=0.0):
         super(DiffusionGraphConv, self).__init__()
         self.num_matrices = len(supports) * max_diffusion_step + 1  # Don't forget to add for x itself.
-        input_size = input_dim + hid_dim
+        input_size = input_dim
         self._num_nodes = num_nodes
         self._max_diffusion_step = max_diffusion_step
         self._supports = supports
+        self._output_dim = output_dim
         self.weight = torch.nn.Parameter(torch.FloatTensor(size=(input_size*self.num_matrices, output_dim)))
         self.biases = torch.nn.Parameter(torch.FloatTensor(size=(output_dim,)))
         torch.nn.init.xavier_normal_(self.weight.data, gain=1.414)
-        torch.nn.init.constant_(self.biases.data, val=bias_start)
+        if bias:
+            self.biases = torch.nn.Parameter(torch.FloatTensor(size=(output_dim,)))
+            torch.nn.init.constant_(self.biases.data, val=bias_start)
+        else:
+            self.register_parameter("bias", None) 
 
     @staticmethod
     def _concat(x, x_):
         x_ = torch.unsqueeze(x_, 0)
         return torch.cat([x, x_], dim=0)
 
-    def forward(self, inputs, output_size):
+    def forward(self, inputs):
         """
         Diffusion Graph convolution with graph matrix
         :param inputs:
         :param state:
-        :param output_size:
         :param bias_start:
         :return:
         """
@@ -242,6 +185,7 @@ class DiffusionGraphConv(torch.nn.Module):
         x = torch.reshape(x, shape=[batch_size * self._num_nodes, input_size * self.num_matrices])
 
         x = torch.matmul(x, self.weight)  # (batch_size * self._num_nodes, output_size)
-        x = torch.add(x, self.biases)
+        if self.biases is not None:
+            x = torch.add(x, self.biases)
         # Reshape res back to 2D: (batch_size, num_node, state_dim) -> (batch_size, num_node * state_dim)
-        return torch.reshape(x, [batch_size, self._num_nodes * output_size])
+        return torch.reshape(x, [batch_size, self._num_nodes, self._output_dim])
