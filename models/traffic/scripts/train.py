@@ -15,8 +15,8 @@ def loop(configs, db_path, ckpt_path):
     val_dataset = METR_LA(db_path, device, window=configs.net.window, split='val')
     logging.info(f"The size of the training dataset is {train_dataset.node_features.element_size() * train_dataset.node_features.nelement()/1e6} MB")
     
-    dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = False)
-    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 48, shuffle = False)
+    dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = True)
+    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 48, shuffle = True)
 
     #Optimizer
     optimizer = torch.optim.Adam

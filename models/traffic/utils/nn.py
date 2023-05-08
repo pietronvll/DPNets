@@ -2,7 +2,7 @@ from typing import Any
 import logging
 import torch
 import pytorch_lightning as pl
-from koopnet.torch.DPL import VAMP_2_loss, reVAMP_loss, linear_kernel_mean_embedding
+from koopnet.torch.DPL import CCA_loss, DEEPP_loss, linear_kernel_mean_embedding
 from koopnet.typing import JsonObj
 from kooplearn.torch.estimators import tikhonov_regression
 from models.traffic.utils.metrics import mae, mape, rmse, multi_step_batch_predict
@@ -19,6 +19,43 @@ def bidirectional_random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
 def bcov(in_feats: torch.Tensor, out_feats: torch.Tensor) -> torch.Tensor:
     #Both in_feats and out_feats have dimension (num_samples, num_feats)
     return torch.bmm(in_feats.unsqueeze(2), out_feats.unsqueeze(1)).mean(0)
+
+def bdeepp_loss(covs:torch.Tensor, cross_covs_1:torch.Tensor)-> torch.Tensor:
+    op_norms = torch.linalg.norm(covs, ord=2)
+    fro_norms = torch.linalg.matrix_norm(cross_covs_1, ord='fro')
+    return fro_norms**2/(op_norms[:-1]*op_norms[1:]) # [window-1]
+
+def ck_reg(cross_covs_1: torch.Tensor, cross_covs_2: torch.Tensor) -> torch.Tensor:
+    ck_reg = torch.bmm(cross_covs_1, torch.roll(cross_covs_1, -1, 0))[:-1] - cross_covs_2
+    return torch.linalg.matrix_norm(ck_reg, ord='fro') # [window-2]
+
+def metric_reg(covs: torch.Tensor) -> torch.Tensor:
+    cov_eigvals = torch.linalg.eigvalsh(covs)
+    cov_eigvals = cov_eigvals.clamp(min=0).sort(descending=True, dim=-1).values
+    return torch.mean(1 - cov_eigvals - torch.special.entr(cov_eigvals), dim = -1) # [window]
+
+def avg_cca_loss(covs: torch.Tensor, cross_covs_1: torch.Tensor) -> torch.Tensor:
+    cov_pinv = torch.linalg.pinv(covs)
+    cca = cov_pinv[:-1].bmm(cross_covs_1).bmm(cov_pinv[1:]).bmm(torch.transpose(cross_covs_1, -1, -2))
+    mean_cca = torch.mean(cca, 0)
+    return -1*torch.trace(mean_cca) #Trace is linear, so tr(mean(A_1, ..., A_n)) = mean(tr(A_1), ..., tr(A_n))
+
+def shifted_bcov(feats: torch.Tensor, shift: int = 0) -> torch.Tensor:
+    # feats.shape = [batch,window,d]
+    _, window, d = feats.shape
+    if shift == 0:
+        feats = feats.reshape(-1, d)
+        covs =  torch.bmm(feats.unsqueeze(2), feats.unsqueeze(1))
+        covs = covs.reshape(-1, window, d, d) 
+        return covs.mean(0) # [window, out_channels, out_channels]
+    else:
+        #Rolling feats
+        rolled_feats = torch.roll(feats, -shift, 1).reshape(-1, d)
+        feats = feats.reshape(-1, d)
+        cross_covs = torch.bmm(feats.unsqueeze(2), rolled_feats.unsqueeze(1))
+        cross_covs = cross_covs.reshape(-1, window, d, d)
+        cross_covs = cross_covs.mean(0) # [window, out_channels, out_channels], the last element should be ignored
+        return cross_covs[:-shift]
 
 class KoopmanDiffConv(pl.LightningModule):
     def __init__(self, configs: JsonObj, adj_mat: torch.Tensor, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
@@ -49,62 +86,31 @@ class KoopmanDiffConv(pl.LightningModule):
         return self.net(traj)
     
     def training_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
-        H = self.net(batch)
-        loss = 0.0
-        if batch_idx % self.configs.training.log_every == 0:
-            revamp_noreg = 0.0
-            vamp2 = 0.0
-        in_feats = linear_kernel_mean_embedding(H[:, 0,...])
-        in_cov = bcov(in_feats, in_feats)
-        for dt in range(1, self.configs.net.window):
-            out_feats = linear_kernel_mean_embedding(H[:,dt,...])
-            out_cov = bcov(out_feats, out_feats)
-            cross_cov = bcov(in_feats, out_feats)
-            loss_dt = reVAMP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
-            loss += loss_dt
+        H = self.net(batch.reshape(-1, self.n_sensors, self.configs.net.in_channels))
+        feats = linear_kernel_mean_embedding(H)
+        covs = shifted_bcov(feats)
+        cross_covs_1 = shifted_bcov(feats, 1)
+        cross_covs_2 = shifted_bcov(feats, 2)
 
-            if batch_idx % self.configs.training.log_every == 0:
-                revamp_noreg +=  -1.0*(reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0))
-                vamp2 += -1.0*(VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv'))
-        loss /= (self.configs.net.window - 1)
+        deepp = bdeepp_loss(covs, cross_covs_1) # [window-1]
+        reg = metric_reg(covs) # [window]
+        chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
+        reg_deepp_loss = -1*deepp + self.configs.training.reg*(reg[:-1] + reg[1:])
         
+        loss = torch.mean(reg_deepp_loss) + torch.mean(chapman_kolmogorov)
+
+        with torch.no_grad():
+            cca_loss = avg_cca_loss(covs, cross_covs_1)
+
         if batch_idx % self.configs.training.log_every == 0:
             logging_dict = {
-                'train/avg_revamp_noreg': revamp_noreg/(self.configs.net.window-1), 
-                'train/avg_vamp2': vamp2/(self.configs.net.window-1),
+                'train/avg_cca': cca_loss, 
+                'train/avg_deepp_noreg': -1*torch.mean(deepp),
             }
             self.log_dict(logging_dict)
         return loss
 
     def validation_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
-        # steps = self.configs.validation.num_forward_steps
-        # rank = self.configs.validation.rank
-        # H_test = self.net(batch)
-        # # phi_X_train = linear_kernel_mean_embedding(self.net(self.training_data[:-1]))       
-        # # cov_X_train = bcov(phi_X_train, phi_X_train)
-        # # estimator = tikhonov_regression(cov_X_train, tikhonov_reg = self.configs.validation.reg)
-        
-        # # X_test = batch[:-steps]
-        # # Y_test = batch[steps:]
-
-        # # Y_train = self.training_data[1:]
-        # # Y_pred = multi_step_batch_predict(steps, self.net, estimator, X_test, Y_train, phi_X_train, rank=rank)
-
-        # # test_mae = mae(Y_pred, Y_test)
-        # # test_mape = mape(Y_pred, Y_test)
-        # # test_rmse = rmse(Y_pred, Y_test)
-
-        # in_feats = linear_kernel_mean_embedding(H_test[:, 0,...])
-        # in_cov = bcov(in_feats, in_feats)
-        # revamp_noreg = 0.0
-        # vamp2 = 0.0
-        # for dt in range(1, self.configs.net.window):
-        #     out_feats = linear_kernel_mean_embedding(H_test[:,dt,...])
-        #     out_cov = bcov(out_feats, out_feats)
-        #     cross_cov = bcov(in_feats, out_feats)
-        #     revamp_noreg +=  -1.0*(reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0))
-        #     vamp2 += -1.0*(VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv'))
-        
         # logging_dict = {
         #     'val/avg_revamp_noreg': revamp_noreg/(self.configs.net.window - 1), 
         #     'val/avg_vamp2': vamp2/(self.configs.net.window - 1),
@@ -114,8 +120,7 @@ class KoopmanDiffConv(pl.LightningModule):
         #     # 'val/mape': test_mape,
         #     # 'val/rmse': test_rmse,
         # }
-        # self.log_dict(logging_dict)
-        
+        # self.log_dict(logging_dict)       
         pass
 
     def configure_optimizers(self):

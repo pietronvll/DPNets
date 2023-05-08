@@ -1,7 +1,7 @@
 from typing import Any
 import torch
 from koopnet.typing import JsonObj
-from koopnet.torch.DPL import reVAMP_loss, VAMP_2_loss
+from koopnet.torch.DPL import DEEPP_loss, CCA_loss
 from deeptime.util.torch import MLP
 import pytorch_lightning as pl
 
@@ -16,9 +16,9 @@ class KoopNet(pl.LightningModule):
         self.configs = configs
 
         if loss_fn == 'reVAMP':
-            self.loss = reVAMP_loss
+            self.loss = DEEPP_loss
         elif loss_fn == 'VAMP2':
-            self.loss = VAMP_2_loss
+            self.loss = CCA_loss
         else:
             raise ValueError(f'Loss function `{loss_fn}` not supported')
         self.loss_args = self.configs.__dict__[loss_fn]
@@ -44,7 +44,7 @@ class KoopNet(pl.LightningModule):
         loss =  self.loss(in_cov, out_cov, cross_cov, **self.loss_args)
 
         if batch_idx % self.configs.training.log_every == 0:
-            vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+            vamp2 = -1.0*CCA_loss(in_cov, out_cov, cross_cov, strategy='pinv')
             logging_dict = {
                 'train/loss': -1.0*loss, 
                 'train/vamp2': vamp2,
@@ -66,7 +66,7 @@ class KoopNet(pl.LightningModule):
         cross_cov = norm_cov*(phi_X.T @ phi_Y)
 
         val_loss =  -1.0*self.loss(in_cov, out_cov, cross_cov, **self.loss_args)
-        vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+        vamp2 = -1.0*CCA_loss(in_cov, out_cov, cross_cov, strategy='pinv')
 
         logging_dict = {
             'val/vamp2': vamp2, 

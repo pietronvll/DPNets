@@ -20,7 +20,7 @@ def inv_sqrt(M:Float[torch.Tensor, 'd d'], epsilon:float=1e-6, strategy:str = 't
         vecs = vecs[:, mask]
     return torch.linalg.multi_dot([vecs, inv_sqrt_vals, vecs.T]) 
 
-def VAMP_2_loss(
+def CCA_loss(
     in_K: Float[torch.Tensor, 'd d'],
     out_K: Float[torch.Tensor, 'd d'],
     cross_K: Float[torch.Tensor, 'd d'],
@@ -34,7 +34,7 @@ def VAMP_2_loss(
         M = torch.linalg.multi_dot([inv_sqrt(in_K, strategy=strategy, epsilon=epsilon), cross_K, inv_sqrt(out_K, strategy=strategy, epsilon = epsilon)])
         return -1.0*fro_norm(M)**2
 
-def reVAMP_loss(
+def DEEPP_loss(
     in_K: Float[torch.Tensor, 'd d'],
     out_K: Float[torch.Tensor, 'd d'],
     cross_K: Float[torch.Tensor, 'd d'],

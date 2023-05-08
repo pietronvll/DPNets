@@ -3,7 +3,7 @@ from koopnet.typing import JsonObj
 import torch
 from typing import Any
 import pytorch_lightning as pl
-from koopnet.torch.DPL import reVAMP_loss, VAMP_2_loss, linear_kernel_mean_embedding
+from koopnet.torch.DPL import DEEPP_loss, CCA_loss, linear_kernel_mean_embedding
 
 class DeepGraphKernel(pl.LightningModule):
     def __init__(self, configs: JsonObj, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
@@ -31,10 +31,10 @@ class DeepGraphKernel(pl.LightningModule):
         out_cov = norm_cov*(phi_Y.T @ phi_Y)
         cross_cov = norm_cov*(phi_X.T @ phi_Y)
         
-        revamp =  reVAMP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
+        revamp =  DEEPP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
         if batch_idx % self.configs.training.log_every == 0:
-            revamp_noreg =  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
-            vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+            revamp_noreg =  -1.0*DEEPP_loss(in_cov, out_cov, cross_cov, reg=0.0)
+            vamp2 = -1.0*CCA_loss(in_cov, out_cov, cross_cov, strategy='pinv')
             in_vals = torch.linalg.eigvalsh(in_cov)
             in_vals = in_vals.clamp(min=0).sort(descending=True).values
             logging_dict = {
@@ -61,8 +61,8 @@ class DeepGraphKernel(pl.LightningModule):
         cross_cov = norm_cov*(phi_X.T @ phi_Y)
         
 
-        revamp_noreg =  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
-        vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+        revamp_noreg =  -1.0*DEEPP_loss(in_cov, out_cov, cross_cov, reg=0.0)
+        vamp2 = -1.0*CCA_loss(in_cov, out_cov, cross_cov, strategy='pinv')
 
         in_vals = torch.linalg.eigvalsh(in_cov)
         in_vals = in_vals.clamp(min=0).sort(descending=True).values
@@ -118,10 +118,10 @@ class ContinuousTimeDeepGraphKernel(pl.LightningModule):
         out_cov = torch.eye(in_cov.shape[0], device=in_cov.device, dtype=in_cov.dtype, requires_grad=False)
         cross_cov = norm_cov*(phi_X.T @ dphi)
         
-        revamp =  reVAMP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
+        revamp =  DEEPP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
         if batch_idx % self.configs.training.log_every == 0:
-            revamp_noreg =  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
-            vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+            revamp_noreg =  -1.0*DEEPP_loss(in_cov, out_cov, cross_cov, reg=0.0)
+            vamp2 = -1.0*CCA_loss(in_cov, out_cov, cross_cov, strategy='pinv')
             in_vals = torch.linalg.eigvalsh(in_cov)
             in_vals = in_vals.clamp(min=0).sort(descending=True).values
             logging_dict = {
@@ -157,8 +157,8 @@ class ContinuousTimeDeepGraphKernel(pl.LightningModule):
         out_cov = torch.eye(in_cov.shape[0], device=in_cov.device, dtype=in_cov.dtype, requires_grad=False)
         cross_cov = norm_cov*(phi_X.T @ dphi)
 
-        revamp_noreg =  -1.0*reVAMP_loss(in_cov, out_cov, cross_cov, reg=0.0)
-        vamp2 = -1.0*VAMP_2_loss(in_cov, out_cov, cross_cov, strategy='pinv')
+        revamp_noreg =  -1.0*DEEPP_loss(in_cov, out_cov, cross_cov, reg=0.0)
+        vamp2 = -1.0*CCA_loss(in_cov, out_cov, cross_cov, strategy='pinv')
 
         in_vals = torch.linalg.eigvalsh(in_cov)
         in_vals = in_vals.clamp(min=0).sort(descending=True).values
