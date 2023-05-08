@@ -7,6 +7,7 @@ from tqdm import tqdm
 import pathlib
 import functools
 import shutil
+import pandas as pd
 
 def download(url, filename: os.PathLike):
     #Adapted from https://stackoverflow.com/questions/37573483/progress-bar-while-download-file-over-http-with-requests

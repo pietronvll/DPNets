@@ -2,7 +2,6 @@ from typing import Any
 import logging
 import torch
 import pytorch_lightning as pl
-from koopnet.torch.DPL import CCA_loss, DEEPP_loss, linear_kernel_mean_embedding
 from koopnet.typing import JsonObj
 from kooplearn.torch.estimators import tikhonov_regression
 from models.traffic.utils.metrics import mae, mape, rmse, multi_step_batch_predict
@@ -21,13 +20,14 @@ def bcov(in_feats: torch.Tensor, out_feats: torch.Tensor) -> torch.Tensor:
     return torch.bmm(in_feats.unsqueeze(2), out_feats.unsqueeze(1)).mean(0)
 
 def bdeepp_loss(covs:torch.Tensor, cross_covs_1:torch.Tensor)-> torch.Tensor:
-    op_norms = torch.linalg.norm(covs, ord=2)
+    op_norms = torch.linalg.matrix_norm(covs, ord=2)
     fro_norms = torch.linalg.matrix_norm(cross_covs_1, ord='fro')
-    return fro_norms**2/(op_norms[:-1]*op_norms[1:]) # [window-1]
+    return -1*(fro_norms**2)/(op_norms[:-1]*op_norms[1:]) # [window-1]
 
 def ck_reg(cross_covs_1: torch.Tensor, cross_covs_2: torch.Tensor) -> torch.Tensor:
     ck_reg = torch.bmm(cross_covs_1, torch.roll(cross_covs_1, -1, 0))[:-1] - cross_covs_2
-    return torch.linalg.matrix_norm(ck_reg, ord='fro') # [window-2]
+    dim = ck_reg.shape[-1]
+    return (dim**-1)*torch.linalg.matrix_norm(ck_reg, ord='fro') # [window-2]
 
 def metric_reg(covs: torch.Tensor) -> torch.Tensor:
     cov_eigvals = torch.linalg.eigvalsh(covs)
@@ -74,7 +74,7 @@ class KoopmanDiffConv(pl.LightningModule):
             hidden_channels = configs.net.hidden_channels
             conv_units = [DiffusionGraphConv(filters, in_channels, n_sensors, num_diffusion_iters, hidden_channels, bias), torch.nn.ReLU()]
             if num_units > 2:
-                conv_units += [mod for _ in range(num_units - 2) for mod in (DiffusionGraphConv(hidden_channels, hidden_channels, num_diffusion_iters, filters, bias), torch.nn.ReLU())]
+                conv_units += [mod for _ in range(num_units - 2) for mod in (DiffusionGraphConv(filters, hidden_channels, n_sensors, num_diffusion_iters, hidden_channels, bias), torch.nn.ReLU())]
             conv_units.append(DiffusionGraphConv(filters, hidden_channels, n_sensors, num_diffusion_iters, out_channels, bias))
 
         self.net = torch.nn.Sequential(*conv_units) 
@@ -86,16 +86,19 @@ class KoopmanDiffConv(pl.LightningModule):
         return self.net(traj)
     
     def training_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
-        H = self.net(batch.reshape(-1, self.n_sensors, self.configs.net.in_channels))
-        feats = linear_kernel_mean_embedding(H)
+        in_channels = batch.shape[-1]
+        feats = self.net(batch.reshape(-1, self.n_sensors, in_channels))
+        feats = feats.mean(dim=1) #Linear kernel mean embedding [batch*window, out_channels]
+        feats = feats.reshape(-1, self.configs.net.window, self.configs.net.out_channels)
         covs = shifted_bcov(feats)
         cross_covs_1 = shifted_bcov(feats, 1)
         cross_covs_2 = shifted_bcov(feats, 2)
 
         deepp = bdeepp_loss(covs, cross_covs_1) # [window-1]
         reg = metric_reg(covs) # [window]
-        chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
-        reg_deepp_loss = -1*deepp + self.configs.training.reg*(reg[:-1] + reg[1:])
+        reg = self.configs.training.reg*(reg[:-1] + reg[1:])
+        chapman_kolmogorov = self.configs.training.ck_reg*ck_reg(cross_covs_1, cross_covs_2) # [window-2]
+        reg_deepp_loss = deepp + reg
         
         loss = torch.mean(reg_deepp_loss) + torch.mean(chapman_kolmogorov)
 
@@ -104,24 +107,34 @@ class KoopmanDiffConv(pl.LightningModule):
 
         if batch_idx % self.configs.training.log_every == 0:
             logging_dict = {
-                'train/avg_cca': cca_loss, 
+                'train/avg_cca': -1*cca_loss,
+                'train/avg_ck': torch.mean(chapman_kolmogorov),
+                'train/avg_reg': torch.mean(reg),
                 'train/avg_deepp_noreg': -1*torch.mean(deepp),
             }
             self.log_dict(logging_dict)
         return loss
-
+    
     def validation_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
-        # logging_dict = {
-        #     'val/avg_revamp_noreg': revamp_noreg/(self.configs.net.window - 1), 
-        #     'val/avg_vamp2': vamp2/(self.configs.net.window - 1),
-        #     'val/phi_avg': H_test.mean(),
-        #     'val/phi_std': H_test.std(),
-        #     # 'val/mae': test_mae,
-        #     # 'val/mape': test_mape,
-        #     # 'val/rmse': test_rmse,
-        # }
-        # self.log_dict(logging_dict)       
-        pass
+        in_channels = batch.shape[-1]
+        feats = self.net(batch.reshape(-1, self.n_sensors, in_channels))
+        feats = feats.mean(dim=1) #Linear kernel mean embedding [batch*window, out_channels]
+        feats = feats.reshape(-1, self.configs.net.window, self.configs.net.out_channels)
+        covs = shifted_bcov(feats)
+        cross_covs_1 = shifted_bcov(feats, 1)
+        cross_covs_2 = shifted_bcov(feats, 2)
+
+        deepp = bdeepp_loss(covs, cross_covs_1) # [window-1]
+        chapman_kolmogorov = self.configs.training.ck_reg*ck_reg(cross_covs_1, cross_covs_2) # [window-2]
+        cca_loss = avg_cca_loss(covs, cross_covs_1)
+
+        logging_dict = {
+            'val/avg_cca': -1*cca_loss,
+            'val/avg_ck': torch.mean(chapman_kolmogorov),
+            'val/avg_deepp_noreg': -1*torch.mean(deepp),
+        }
+        self.log_dict(logging_dict)
+        
 
     def configure_optimizers(self):
         optimizer = self.optimizer(
@@ -146,7 +159,7 @@ class DiffusionGraphConv(torch.nn.Module):
             self.biases = torch.nn.Parameter(torch.FloatTensor(size=(output_dim,)))
             torch.nn.init.constant_(self.biases.data, val=bias_start)
         else:
-            self.register_parameter("bias", None) 
+            self.register_parameter("biases", None) 
 
     @staticmethod
     def _concat(x, x_):

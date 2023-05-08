@@ -4,7 +4,7 @@ import logging
 
 import torch
 import pytorch_lightning as pl
-from models.traffic.utils.io import METR_LA
+from models.traffic.utils.io import METR_LA, tensorsize
 from models.traffic.utils.nn import KoopmanDiffConv
 
 def loop(configs, db_path, ckpt_path):
@@ -13,26 +13,27 @@ def loop(configs, db_path, ckpt_path):
 
     train_dataset = METR_LA(db_path, device, window=configs.net.window, split='train')
     val_dataset = METR_LA(db_path, device, window=configs.net.window, split='val')
-    logging.info(f"The size of the training dataset is {train_dataset.node_features.element_size() * train_dataset.node_features.nelement()/1e6} MB")
+    logging.info(f"The size of the training dataset is {tensorsize(train_dataset.node_features):.1f} MB")
     
     dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = True)
-    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 48, shuffle = True)
+    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 32, shuffle = False)
 
     #Optimizer
-    optimizer = torch.optim.Adam
+    optimizer = torch.optim.AdamW
     optim_kwargs = {'lr': configs.opt.learning_rate}
     #Model
     model = KoopmanDiffConv(configs, train_dataset.adj_mat, train_dataset.n_sensors, train_dataset.n_features, optimizer, optim_kargs=optim_kwargs)
 
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
+    profiler = pl.profilers.AdvancedProfiler(dirpath=os.path.join(ckpt_path, 'prof.txt'))
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
-    # ckpt_callback = pl.callbacks.ModelCheckpoint(
-    #     monitor='val/avg_vamp2',
-    #     dirpath = ckpt_path,
-    #     mode = 'max', 
-    #     save_top_k = 5, 
-    #     save_last = True
-    # )
+    ckpt_callback = pl.callbacks.ModelCheckpoint(
+        monitor='val/avg_cca',
+        dirpath = ckpt_path,
+        mode = 'max', 
+        save_top_k = 5, 
+        save_last = True
+    )
 
     trainer = pl.Trainer(
         accelerator='gpu', 
@@ -40,17 +41,12 @@ def loop(configs, db_path, ckpt_path):
         logger=logger, 
         max_epochs=configs.training.epochs, 
         log_every_n_steps=configs.training.log_every,
-        #callbacks=[ckpt_callback],
-        val_check_interval = configs.training.log_every
+        callbacks=[ckpt_callback],
+        limit_val_batches = 4,
+        val_check_interval = configs.training.log_every,
+        profiler=profiler
         )
     trainer.fit(model, dataloader, val_dataloaders=val_dataloader)
-
-def check_data_exists(model_path: os.PathLike): 
-    data_path = os.path.join(model_path, 'data/metr_LA.npz')
-    if not os.path.exists(data_path):  
-        raise FileExistsError(f"Data file {data_path} does not exist. Please run `make data` first.")
-    else:
-        return data_path
 
 if __name__ == "__main__":
     model_path, _ = os.path.split(os.path.dirname(__file__))  
@@ -59,6 +55,6 @@ if __name__ == "__main__":
     if not isinstance(numeric_level, int):
         raise ValueError('Invalid log level: %s' % configs.misc.logging_level.upper())
     logging.basicConfig(level=numeric_level)
-    db_path = check_data_exists(model_path)
+    db_path = os.path.join(model_path, 'data/')
     ckpt_path = os.path.join(model_path, 'checkpoints/')
     loop(configs, db_path, ckpt_path)

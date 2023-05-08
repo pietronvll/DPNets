@@ -117,7 +117,9 @@ This morning I have implemented the `VAMP` vs. `reVAMP` for the simple square ro
 #date(4, "May", 23)
 Haven't wrote for some days, but kept working. Summary of main edits in the past days: 
 + Added a continuous-time version for the GNN experiment. Running a training loop now, monitoring from wandb. The loss is not going down noticeably, possibly I need to tune the $Delta t$ to promote numerical stability.
-+ Adding now an example for traffic forecasting.
++ Adding now an example for traffic forecasting. \
+#date(8, "May", 23)
+Not updating the report consistently, but working nonetheless. Debugged and optimized the training loop for the "traffic example", I will now work on trying to find out what is failing (numerically) for the continuous GNN example.
 
 
 #bibliography("bibliography.bib")

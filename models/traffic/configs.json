@@ -4,22 +4,23 @@
         "entity": "csml"
     },
     "net": {
-        "window": 12,
-        "num_units": 3,
-        "hidden_channels": 8,
+        "window": 13,
+        "num_units": 6,
+        "hidden_channels": 16,
         "out_channels": 16,
-        "num_diffusion_iters": 64,
+        "num_diffusion_iters": 4,
         "bias": false
     },
     "training": {
-        "batch_size": 256,
+        "batch_size": 128,
         "epochs": 100,
-        "log_every": 1,
-        "reg": 1e-2,
+        "log_every": 5,
+        "reg": 1e-3,
+        "ck_reg":1e-2,
         "reg_strategy": "von_neumann"
     },
     "opt": {
-        "learning_rate": 1e-3
+        "learning_rate": 5e-4
     },
     "validation": {
         "num_forward_steps": 12,
