@@ -9,17 +9,18 @@ from models.traffic.utils.nn import KoopmanDiffConv
 
 def loop(configs, db_path, ckpt_path):
     #Data loading
-    device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
+    device_idx = 1
+    device = torch.device(f'cuda:{device_idx}' if torch.cuda.is_available() else 'cpu')
 
-    train_dataset = METR_LA(db_path, device, window=configs.net.window, split='train')
-    val_dataset = METR_LA(db_path, device, window=configs.net.window, split='val')
+    train_dataset = METR_LA(db_path, device, window=configs.net.window, memory=configs.net.memory, split='train')
+    val_dataset = METR_LA(db_path, device, window=configs.net.window, memory=configs.net.memory, split='val')
     logging.info(f"The size of the training dataset is {tensorsize(train_dataset.node_features):.1f} MB")
     
     dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = True)
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 32, shuffle = False)
 
     #Optimizer
-    optimizer = torch.optim.AdamW
+    optimizer = torch.optim.Adam
     optim_kwargs = {'lr': configs.opt.learning_rate}
     #Model
     model = KoopmanDiffConv(configs, train_dataset.adj_mat, train_dataset.n_sensors, train_dataset.n_features, optimizer, optim_kargs=optim_kwargs)
@@ -37,13 +38,13 @@ def loop(configs, db_path, ckpt_path):
 
     trainer = pl.Trainer(
         accelerator='gpu', 
-        devices=[0],
+        devices=[device_idx],
         logger=logger, 
         max_epochs=configs.training.epochs, 
-        log_every_n_steps=configs.training.log_every,
+        log_every_n_steps=configs.training.log_train_every,
         callbacks=[ckpt_callback],
         limit_val_batches = 4,
-        val_check_interval = configs.training.log_every,
+        val_check_interval = configs.training.log_val_every,
         profiler=profiler
         )
     trainer.fit(model, dataloader, val_dataloaders=val_dataloader)

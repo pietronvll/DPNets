@@ -1,10 +1,7 @@
 from typing import Any
-import logging
 import torch
 import pytorch_lightning as pl
 from koopnet.typing import JsonObj
-from kooplearn.torch.estimators import tikhonov_regression
-from models.traffic.utils.metrics import mae, mape, rmse, multi_step_batch_predict
 
 def random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
     out_degree = adj_mat.sum(1)
@@ -34,11 +31,11 @@ def metric_reg(covs: torch.Tensor) -> torch.Tensor:
     cov_eigvals = cov_eigvals.clamp(min=0).sort(descending=True, dim=-1).values
     return torch.mean(1 - cov_eigvals - torch.special.entr(cov_eigvals), dim = -1) # [window]
 
-def avg_cca_loss(covs: torch.Tensor, cross_covs_1: torch.Tensor) -> torch.Tensor:
-    cov_pinv = torch.linalg.pinv(covs)
+def cca_loss(covs: torch.Tensor, cross_covs_1: torch.Tensor) -> torch.Tensor:
+    cov_pinv = torch.linalg.pinv(covs, hermitian=True)
     cca = cov_pinv[:-1].bmm(cross_covs_1).bmm(cov_pinv[1:]).bmm(torch.transpose(cross_covs_1, -1, -2))
-    mean_cca = torch.mean(cca, 0)
-    return -1*torch.trace(mean_cca) #Trace is linear, so tr(mean(A_1, ..., A_n)) = mean(tr(A_1), ..., tr(A_n))
+    cca = torch.einsum('...ii->...', cca)
+    return -1*cca #Trace is linear, so tr(mean(A_1, ..., A_n)) = mean(tr(A_1), ..., tr(A_n))
 
 def shifted_bcov(feats: torch.Tensor, shift: int = 0) -> torch.Tensor:
     # feats.shape = [batch,window,d]
@@ -94,25 +91,30 @@ class KoopmanDiffConv(pl.LightningModule):
         cross_covs_1 = shifted_bcov(feats, 1)
         cross_covs_2 = shifted_bcov(feats, 2)
 
-        deepp = bdeepp_loss(covs, cross_covs_1) # [window-1]
+        deepp = torch.mean(bdeepp_loss(covs, cross_covs_1)) # [window-1]
+        cca = torch.mean(cca_loss(covs, cross_covs_1))
+        for dt in range(2, self.configs.net.window - 1):
+            deepp += torch.mean(bdeepp_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
+            cca += torch.mean(cca_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
+        deepp /= (self.configs.net.window - 1)
+        cca /= (self.configs.net.window - 1)
+
+        #Metric regularization
         reg = metric_reg(covs) # [window]
-        reg = self.configs.training.reg*(reg[:-1] + reg[1:])
+        reg = self.configs.training.reg*torch.mean(reg)
+        #Chapman-Kolmogorov regularization
         chapman_kolmogorov = self.configs.training.ck_reg*ck_reg(cross_covs_1, cross_covs_2) # [window-2]
-        reg_deepp_loss = deepp + reg
-        
-        loss = torch.mean(reg_deepp_loss) + torch.mean(chapman_kolmogorov)
-
-        with torch.no_grad():
-            cca_loss = avg_cca_loss(covs, cross_covs_1)
-
-        if batch_idx % self.configs.training.log_every == 0:
-            logging_dict = {
-                'train/avg_cca': -1*cca_loss,
-                'train/avg_ck': torch.mean(chapman_kolmogorov),
-                'train/avg_reg': torch.mean(reg),
-                'train/avg_deepp_noreg': -1*torch.mean(deepp),
-            }
-            self.log_dict(logging_dict)
+        chapman_kolmogorov = torch.mean(chapman_kolmogorov)
+        #Full loss
+        loss = deepp + reg + chapman_kolmogorov
+         
+        logging_dict = {
+            'train/avg_cca': -1*cca,
+            'train/avg_ck': chapman_kolmogorov,
+            'train/avg_reg': reg,
+            'train/avg_deepp_noreg': -1*deepp,
+        }
+        self.log_dict(logging_dict)
         return loss
     
     def validation_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
@@ -124,14 +126,23 @@ class KoopmanDiffConv(pl.LightningModule):
         cross_covs_1 = shifted_bcov(feats, 1)
         cross_covs_2 = shifted_bcov(feats, 2)
 
-        deepp = bdeepp_loss(covs, cross_covs_1) # [window-1]
+        deepp = torch.mean(bdeepp_loss(covs, cross_covs_1)) # [window-1]
+        cca = torch.mean(cca_loss(covs, cross_covs_1))
+        for dt in range(2, self.configs.net.window - 1):
+            deepp += torch.mean(bdeepp_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
+            cca += torch.mean(cca_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
+        deepp /= (self.configs.net.window - 1)
+        cca /= (self.configs.net.window - 1)
+
+        #Chapman-Kolmogorov error
         chapman_kolmogorov = self.configs.training.ck_reg*ck_reg(cross_covs_1, cross_covs_2) # [window-2]
-        cca_loss = avg_cca_loss(covs, cross_covs_1)
+        chapman_kolmogorov = torch.mean(chapman_kolmogorov)
+
 
         logging_dict = {
-            'val/avg_cca': -1*cca_loss,
-            'val/avg_ck': torch.mean(chapman_kolmogorov),
-            'val/avg_deepp_noreg': -1*torch.mean(deepp),
+            'val/avg_cca': -1*cca,
+            'val/avg_ck': chapman_kolmogorov,
+            'val/avg_deepp_noreg': -1*deepp,
         }
         self.log_dict(logging_dict)
         

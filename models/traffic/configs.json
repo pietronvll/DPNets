@@ -4,28 +4,25 @@
         "entity": "csml"
     },
     "net": {
-        "window": 13,
-        "num_units": 6,
-        "hidden_channels": 16,
-        "out_channels": 16,
+        "window": 3,
+        "memory": 12,
+        "num_units": 2,
+        "hidden_channels": 32,
+        "out_channels": 128,
         "num_diffusion_iters": 4,
         "bias": false
     },
     "training": {
-        "batch_size": 128,
-        "epochs": 100,
-        "log_every": 5,
-        "reg": 1e-3,
-        "ck_reg":1e-2,
+        "batch_size": 256,
+        "epochs": 1000,
+        "log_val_every": 5,
+        "log_train_every": 2,
+        "reg": 1,
+        "ck_reg":1,
         "reg_strategy": "von_neumann"
     },
     "opt": {
-        "learning_rate": 5e-4
-    },
-    "validation": {
-        "num_forward_steps": 12,
-        "reg": 1e-7,
-        "rank": null
+        "learning_rate": 1e-4
     },
     "misc": {
         "logging_level": "INFO"
