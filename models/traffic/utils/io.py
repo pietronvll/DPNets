@@ -55,13 +55,14 @@ def tensorsize(tensor:torch.Tensor) -> float:
     return tensor.element_size() * tensor.nelement()/1e6
 
 class METR_LA(torch.utils.data.Dataset):
-    def __init__(self, data_path:os.PathLike, device:torch.device, window:int = 12, memory:int = 0, split:str = 'train'):
+    def __init__(self, data_path:os.PathLike, device:torch.device, window:int = 12, memory:int = 0, split:str = 'train', sliding_window:bool = False):
         self.window = window
         _data, data_mean, data_std = load_and_scale(data_path)
         self.data_mean = data_mean
         self.data_std = data_std
         self.node_features = torch.from_numpy(_data).to(device)
         self.memory = memory
+        self.sliding_window = sliding_window
 
         num_samples = self.node_features.shape[0]
 
@@ -83,18 +84,24 @@ class METR_LA(torch.utils.data.Dataset):
         _, _, adj_mat = pickle.load(open(os.path.join(data_path, 'adj_mx.pkl'), 'rb'), encoding='latin1')
         self.adj_mat = torch.from_numpy(adj_mat).to(device)
         self.n_sensors = self.node_features.shape[1]
-        self.n_features = (self.memory + 1)*self.node_features.shape[2] + 1  #Adding the time feature
+        self.n_features = (self.memory + 1)*self.node_features.shape[2]
 
     def __getitem__(self, index):
         data_window = []
         for m_idx in range(self.memory + 1):
-            data_window.append(self.node_features[m_idx + index*self.window: m_idx + (index+1)*self.window])
+            if self.sliding_window:
+                data_window.append(self.node_features[index + m_idx: index + m_idx + self.window])
+            else:
+                data_window.append(self.node_features[m_idx + index*self.window: m_idx + (index+1)*self.window])
         data_window = torch.cat(data_window, dim=2)
         #Add a feature with the relative position inside the window.
-        time_in_window = (self.window**-1)*torch.arange(self.window, device=data_window.device).unsqueeze(1).expand(-1, self.n_sensors).unsqueeze(2)
-        data_window = torch.cat([data_window, time_in_window], dim=2)
+        # time_in_window = (self.window**-1)*torch.arange(self.window, device=data_window.device).unsqueeze(1).expand(-1, self.n_sensors).unsqueeze(2)
+        # data_window = torch.cat([data_window, time_in_window], dim=2)
         return data_window
     
     def __len__(self):
-        return (len(self.node_features) -self.memory)//self.window
+        if self.sliding_window:
+            return (len(self.node_features) - self.memory - self.window)
+        else:
+            return (len(self.node_features) -self.memory)//self.window
 

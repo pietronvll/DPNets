@@ -12,8 +12,8 @@ def loop(configs, db_path, ckpt_path):
     device_idx = 1
     device = torch.device(f'cuda:{device_idx}' if torch.cuda.is_available() else 'cpu')
 
-    train_dataset = METR_LA(db_path, device, window=configs.net.window, memory=configs.net.memory, split='train')
-    val_dataset = METR_LA(db_path, device, window=configs.net.window, memory=configs.net.memory, split='val')
+    train_dataset = METR_LA(db_path, device, window=configs.net.window, memory=configs.net.memory, split='train', sliding_window=configs.net.sliding_window)
+    val_dataset = METR_LA(db_path, device, window=configs.net.window, memory=configs.net.memory, split='val', sliding_window=configs.net.sliding_window)
     logging.info(f"The size of the training dataset is {tensorsize(train_dataset.node_features):.1f} MB")
     
     dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = True)

@@ -93,11 +93,12 @@ class KoopmanDiffConv(pl.LightningModule):
 
         deepp = torch.mean(bdeepp_loss(covs, cross_covs_1)) # [window-1]
         cca = torch.mean(cca_loss(covs, cross_covs_1))
+
         for dt in range(2, self.configs.net.window - 1):
             deepp += torch.mean(bdeepp_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
             cca += torch.mean(cca_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
         deepp /= (self.configs.net.window - 1)
-        cca /= (self.configs.net.window - 1)
+        cca /= (self.configs.net.window -1)
 
         #Metric regularization
         reg = metric_reg(covs) # [window]

@@ -5,20 +5,21 @@
     },
     "net": {
         "window": 3,
-        "memory": 12,
-        "num_units": 2,
+        "memory": 24,
+        "num_units": 6,
         "hidden_channels": 32,
         "out_channels": 128,
         "num_diffusion_iters": 4,
-        "bias": false
+        "bias": false,
+        "sliding_window": true
     },
     "training": {
         "batch_size": 256,
         "epochs": 1000,
         "log_val_every": 5,
         "log_train_every": 2,
-        "reg": 1,
-        "ck_reg":1,
+        "reg": 1e-2,
+        "ck_reg":1e-2,
         "reg_strategy": "von_neumann"
     },
     "opt": {
