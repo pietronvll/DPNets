@@ -22,7 +22,7 @@ def bdeepp_loss(covs:torch.Tensor, cross_covs_1:torch.Tensor)-> torch.Tensor:
     return -1*(fro_norms**2)/(op_norms[:-1]*op_norms[1:]) # [window-1]
 
 def ck_reg(cross_covs_1: torch.Tensor, cross_covs_2: torch.Tensor) -> torch.Tensor:
-    ck_reg = torch.bmm(cross_covs_1, torch.roll(cross_covs_1, -1, 0))[:-1] - cross_covs_2
+    ck_reg = torch.bmm(cross_covs_1[:-1], cross_covs_1[1:]) - cross_covs_2
     dim = ck_reg.shape[-1]
     return (dim**-1)*torch.linalg.matrix_norm(ck_reg, ord='fro') # [window-2]
 
@@ -32,10 +32,14 @@ def metric_reg(covs: torch.Tensor) -> torch.Tensor:
     return torch.mean(1 - cov_eigvals - torch.special.entr(cov_eigvals), dim = -1) # [window]
 
 def cca_loss(covs: torch.Tensor, cross_covs_1: torch.Tensor) -> torch.Tensor:
-    cov_pinv = torch.linalg.pinv(covs, hermitian=True)
-    cca = cov_pinv[:-1].bmm(cross_covs_1).bmm(cov_pinv[1:]).bmm(torch.transpose(cross_covs_1, -1, -2))
-    cca = torch.einsum('...ii->...', cca)
-    return -1*cca #Trace is linear, so tr(mean(A_1, ..., A_n)) = mean(tr(A_1), ..., tr(A_n))
+    cca_1 = torch.linalg.lstsq(covs[:-1], cross_covs_1).solution
+    cca_2 = torch.linalg.lstsq(covs[1:], torch.transpose(cross_covs_1, 1, 2)).solution
+    cca = torch.bmm(cca_1, cca_2).diagonal(dim1=-2, dim2=-1)
+    return -1*cca.sum(-1) # [window-1]
+    # cov_pinv = torch.linalg.pinv(covs, hermitian=True)
+    # cca = cov_pinv[:-1].bmm(cross_covs_1).bmm(cov_pinv[1:]).bmm(torch.transpose(cross_covs_1, -1, -2))
+    # cca = torch.einsum('...ii->...', cca)
+    # return -1*cca #Trace is linear, so tr(mean(A_1, ..., A_n)) = mean(tr(A_1), ..., tr(A_n))
 
 def shifted_bcov(feats: torch.Tensor, shift: int = 0) -> torch.Tensor:
     # feats.shape = [batch,window,d]
@@ -85,8 +89,9 @@ class KoopmanDiffConv(pl.LightningModule):
     def training_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
         in_channels = batch.shape[-1]
         feats = self.net(batch.reshape(-1, self.n_sensors, in_channels))
-        feats = feats.mean(dim=1) #Linear kernel mean embedding [batch*window, out_channels]
-        feats = feats.reshape(-1, self.configs.net.window, self.configs.net.out_channels)
+        out_channels = self.n_sensors*self.configs.net.out_channels
+        feats = feats.reshape(-1, out_channels)
+        feats = feats.reshape(-1, self.configs.net.window, out_channels)
         covs = shifted_bcov(feats)
         cross_covs_1 = shifted_bcov(feats, 1)
         cross_covs_2 = shifted_bcov(feats, 2)
@@ -107,7 +112,7 @@ class KoopmanDiffConv(pl.LightningModule):
         chapman_kolmogorov = self.configs.training.ck_reg*ck_reg(cross_covs_1, cross_covs_2) # [window-2]
         chapman_kolmogorov = torch.mean(chapman_kolmogorov)
         #Full loss
-        loss = deepp + reg + chapman_kolmogorov
+        loss = deepp + reg
          
         logging_dict = {
             'train/avg_cca': -1*cca,
@@ -121,8 +126,9 @@ class KoopmanDiffConv(pl.LightningModule):
     def validation_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
         in_channels = batch.shape[-1]
         feats = self.net(batch.reshape(-1, self.n_sensors, in_channels))
-        feats = feats.mean(dim=1) #Linear kernel mean embedding [batch*window, out_channels]
-        feats = feats.reshape(-1, self.configs.net.window, self.configs.net.out_channels)
+        out_channels = self.n_sensors*self.configs.net.out_channels
+        feats = feats.reshape(-1, out_channels) #Linear kernel mean embedding [batch*window, out_channels]
+        feats = feats.reshape(-1, self.configs.net.window, out_channels)
         covs = shifted_bcov(feats)
         cross_covs_1 = shifted_bcov(feats, 1)
         cross_covs_2 = shifted_bcov(feats, 2)
