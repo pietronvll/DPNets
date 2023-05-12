@@ -60,6 +60,91 @@ def cca_loss(covs: torch.Tensor, cross_covs_1: torch.Tensor) -> torch.Tensor:
     cca = torch.bmm(cca_1, cca_2).diagonal(offset = 0, dim1=-2, dim2=-1)
     return -1*cca.sum(-1)
 
+class KoopmanLin(pl.LightningModule):
+    def __init__(self, configs: JsonObj, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
+        super().__init__()
+        self.n_sensors = n_sensors
+        self.configs = configs
+        self.out_channels = configs.net.out_channels
+        self.net = torch.nn.Sequential(
+            torch.nn.Linear(in_channels*self.n_sensors, 128),
+            torch.nn.ReLU(),
+            torch.nn.Linear(128, 128),
+            torch.nn.ReLU(),
+            torch.nn.Linear(128, 128),
+            torch.nn.ReLU(),
+            torch.nn.Linear(128, 64),
+            torch.nn.ReLU(),
+            torch.nn.Linear(64, self.out_channels)
+        )
+        self.optimizer = optimizer
+        self.optim_kwargs = optim_kargs
+        self.save_hyperparameters()
+    
+    def forward(self, traj: torch.Tensor) -> torch.Tensor:
+        B, T, N, d_in = traj.shape
+        return self.net(traj.reshape(B, T, N*d_in))
+    
+    def training_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
+        feats = self.forward(batch)
+
+        covs = cross_bcov(feats) # [window, d_out*N, d_out*N]
+        cross_covs_1 = cross_bcov(feats, 1) # [window-1, d_out*N, d_out*N]
+        cross_covs_2 = cross_bcov(feats, 2) # [window-2, d_out*N, d_out*N]
+
+        #Losses
+        deepproj = torch.mean(deepproj_loss(covs, cross_covs_1))
+        cca = torch.mean(cca_loss(covs, cross_covs_1))
+        #Metric regularization
+        reg = metric_reg(covs) # [window]
+        reg = self.configs.training.reg*torch.mean(reg)
+        #Chapman-Kolmogorov regularization
+        chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
+        chapman_kolmogorov = self.configs.training.ck_reg*torch.mean(chapman_kolmogorov)
+        #Full loss
+        loss = cca + reg + chapman_kolmogorov
+         
+        logging_dict = {
+            'train/avg_cca': -1*cca,
+            'train/avg_deepp_noreg': -1*deepproj,
+            'train/avg_ck': chapman_kolmogorov,
+            'train/avg_reg': reg,
+        }
+        self.log_dict(logging_dict)
+        return loss
+    
+    def validation_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
+        feats = self.forward(batch)
+
+        covs = cross_bcov(feats) # [window, d_out*N, d_out*N]
+        cross_covs_1 = cross_bcov(feats, 1) # [window-1, d_out*N, d_out*N]
+        cross_covs_2 = cross_bcov(feats, 2) # [window-2, d_out*N, d_out*N]
+
+        #Losses
+        deepproj = torch.mean(deepproj_loss(covs, cross_covs_1))
+        cca = torch.mean(cca_loss(covs, cross_covs_1))
+        #Metric regularization
+        reg = metric_reg(covs) # [window]
+        reg = self.configs.training.reg*torch.mean(reg)
+        #Chapman-Kolmogorov regularization
+        chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
+        chapman_kolmogorov = self.configs.training.ck_reg*torch.mean(chapman_kolmogorov)
+
+        logging_dict = {
+            'val/avg_cca': -1*cca,
+            'val/avg_deepp_noreg': -1*deepproj,
+            'val/avg_ck': chapman_kolmogorov,
+            'val/avg_reg': reg,
+        }
+        self.log_dict(logging_dict)
+        
+
+    def configure_optimizers(self):
+        optimizer = self.optimizer(
+            params=self.net.parameters(), **self.optim_kwargs
+        )
+        return optimizer
+
 class KoopmanDiffConv(pl.LightningModule):
     def __init__(self, configs: JsonObj, adj_mat: torch.Tensor, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
         super().__init__()
@@ -79,20 +164,24 @@ class KoopmanDiffConv(pl.LightningModule):
             if num_units > 2:
                 conv_units += [mod for _ in range(num_units - 2) for mod in (DiffusionGraphConv(filters, hidden_channels, n_sensors, num_diffusion_iters, hidden_channels, bias), torch.nn.ReLU())]
             conv_units.append(DiffusionGraphConv(filters, hidden_channels, n_sensors, num_diffusion_iters, out_channels, bias))
-        self.net = torch.nn.Sequential(*conv_units) 
+        
+        self.net = torch.nn.Sequential(*conv_units)
+        self.last_lin = torch.nn.Linear(out_channels*n_sensors, 64)
         self.optimizer = optimizer
         self.optim_kwargs = optim_kargs
         self.save_hyperparameters()
 
     def forward(self, traj: torch.Tensor) -> torch.Tensor:
-        return self.net(traj)
+        feats = self.net(traj)
+        _, N, d_out = feats.shape
+        feats = feats.reshape(-1, N*d_out)
+        feats = self.last_lin(feats)
+        return feats
     
     def training_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
         B, T, N, d_in = batch.shape
-        feats = self.net(batch.reshape(B*T, N, d_in))
-        _, N, d_out = feats.shape
-        feats = feats.reshape(B, T, N*d_out)
-        feats *= torch.rsqrt(torch.tensor(N*d_out, dtype=feats.dtype, device=feats.device))
+        feats = self.forward(batch.reshape(B*T, N, d_in))
+        feats = feats.reshape(B, T, -1)
         wandb.log({"features": wandb.Histogram(feats.detach().cpu().numpy())})
 
         covs = cross_bcov(feats) # [window, d_out*N, d_out*N]
@@ -109,7 +198,7 @@ class KoopmanDiffConv(pl.LightningModule):
         chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
         chapman_kolmogorov = self.configs.training.ck_reg*torch.mean(chapman_kolmogorov)
         #Full loss
-        loss = deepproj + reg + chapman_kolmogorov
+        loss = cca + reg + chapman_kolmogorov
          
         logging_dict = {
             'train/avg_cca': -1*cca,
@@ -122,10 +211,8 @@ class KoopmanDiffConv(pl.LightningModule):
     
     def validation_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
         B, T, N, d_in = batch.shape
-        feats = self.net(batch.reshape(B*T, N, d_in))
-        _, N, d_out = feats.shape
-        feats = feats.reshape(B, T, N*d_out)
-        feats *= torch.rsqrt(torch.tensor(N*d_out, dtype=feats.dtype, device=feats.device))
+        feats = self.forward(batch.reshape(B*T, N, d_in))
+        feats = feats.reshape(B, T, -1)
 
         covs = cross_bcov(feats) # [window, d_out*N, d_out*N]
         cross_covs_1 = cross_bcov(feats, 1) # [window-1, d_out*N, d_out*N]

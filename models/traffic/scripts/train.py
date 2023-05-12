@@ -5,7 +5,7 @@ import logging
 import torch
 import pytorch_lightning as pl
 from models.traffic.utils.io import METR_LA, tensorsize
-from models.traffic.utils.nn import KoopmanDiffConv
+from models.traffic.utils.nn import KoopmanDiffConv, KoopmanLin
 
 def loop(configs, db_path, ckpt_path):
     #Data loading
@@ -16,15 +16,15 @@ def loop(configs, db_path, ckpt_path):
     val_dataset = METR_LA(db_path, device, window=configs.net.window, memory=configs.net.memory, split='val', sliding_window=configs.net.sliding_window)
     logging.info(f"The size of the training dataset is {tensorsize(train_dataset.node_features):.1f} MB")
     
-    dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = False)
-    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 32, shuffle = False)
+    dataloader = torch.utils.data.DataLoader(train_dataset, batch_size = configs.training.batch_size, shuffle = True)
+    val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 1024, shuffle = True)
 
     #Optimizer
     optimizer = torch.optim.AdamW
     optim_kwargs = {'lr': configs.opt.learning_rate}
     #Model
-    model = KoopmanDiffConv(configs, train_dataset.adj_mat, train_dataset.n_sensors, train_dataset.n_features, optimizer, optim_kargs=optim_kwargs)
-
+    #model = KoopmanDiffConv(configs, train_dataset.adj_mat, train_dataset.n_sensors, train_dataset.n_features, optimizer, optim_kargs=optim_kwargs)
+    model = KoopmanLin(configs, train_dataset.n_sensors, train_dataset.n_features, optimizer, optim_kargs=optim_kwargs)
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     profiler = pl.profilers.AdvancedProfiler(dirpath=os.path.join(ckpt_path, 'prof.txt'))
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
@@ -43,7 +43,7 @@ def loop(configs, db_path, ckpt_path):
         max_epochs=configs.training.epochs, 
         log_every_n_steps=configs.training.log_train_every,
         callbacks=[ckpt_callback],
-        limit_val_batches = 4,
+        limit_val_batches = 1,
         val_check_interval = configs.training.log_val_every,
         profiler=profiler
         )
