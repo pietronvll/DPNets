@@ -103,5 +103,5 @@ class METR_LA(torch.utils.data.Dataset):
         if self.sliding_window:
             return (len(self.node_features) - self.memory - self.window)
         else:
-            return (len(self.node_features) -self.memory)//self.window
+            return (len(self.node_features) - self.memory)//self.window
 

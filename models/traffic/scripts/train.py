@@ -20,7 +20,7 @@ def loop(configs, db_path, ckpt_path):
     val_dataloader = torch.utils.data.DataLoader(val_dataset, batch_size = 32, shuffle = False)
 
     #Optimizer
-    optimizer = torch.optim.Adam
+    optimizer = torch.optim.AdamW
     optim_kwargs = {'lr': configs.opt.learning_rate}
     #Model
     model = KoopmanDiffConv(configs, train_dataset.adj_mat, train_dataset.n_sensors, train_dataset.n_features, optimizer, optim_kargs=optim_kwargs)

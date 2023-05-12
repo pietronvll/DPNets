@@ -2,6 +2,7 @@ from typing import Any
 import torch
 import pytorch_lightning as pl
 from koopnet.typing import JsonObj
+import wandb
 
 def random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
     out_degree = adj_mat.sum(1)
@@ -13,50 +14,51 @@ def bidirectional_random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
     return [random_walk_filter(adj_mat), random_walk_filter(adj_mat.t())]
 
 def bcov(in_feats: torch.Tensor, out_feats: torch.Tensor) -> torch.Tensor:
-    #Both in_feats and out_feats have dimension (num_samples, num_feats)
-    return torch.bmm(in_feats.unsqueeze(2), out_feats.unsqueeze(1)).mean(0)
+    #Both in_feats and out_feats have dimension (num_samples, batch, num_feats)
+    N, B, D = in_feats.shape
+    in_feats = in_feats.reshape(N*B, D)
+    out_feats = out_feats.reshape(N*B, D)
+    cov = torch.bmm(in_feats.unsqueeze(2), out_feats.unsqueeze(1)).reshape(N, B, D, D)
+    return cov.mean(0)
 
-def bdeepp_loss(covs:torch.Tensor, cross_covs_1:torch.Tensor)-> torch.Tensor:
-    op_norms = torch.linalg.matrix_norm(covs, ord=2)
-    fro_norms = torch.linalg.matrix_norm(cross_covs_1, ord='fro')
-    return -1*(fro_norms**2)/(op_norms[:-1]*op_norms[1:]) # [window-1]
+def cross_bcov(feats: torch.Tensor, shift: int = 0) -> torch.Tensor:
+    # feats.shape = [batch,window,d]
+    if shift == 0:
+        return bcov(feats, feats)
+    else:
+        #Rolling feats
+        rolled_feats = torch.roll(feats, -shift, 1)[:, :-shift, :]
+        return bcov(feats[:, :-shift, :], rolled_feats)
+
+def stable_bpinv(covs: torch.Tensor, eps: float = 1e-6) -> torch.Tensor:
+    evals, evecs = torch.linalg.eigh(covs)
+    inv_cov = torch.zeros_like(covs)
+    for i in range(covs.shape[0]):
+        mask = evals[i] > eps
+        inv_ev = torch.diag(1./evals[i][mask])
+        inv_cov_i = torch.linalg.multi_dot([evecs[i][:, mask], inv_ev, evecs[i][:, mask].transpose(-1, -2)])
+        inv_cov[i] = inv_cov_i
+    return inv_cov
 
 def ck_reg(cross_covs_1: torch.Tensor, cross_covs_2: torch.Tensor) -> torch.Tensor:
     ck_reg = torch.bmm(cross_covs_1[:-1], cross_covs_1[1:]) - cross_covs_2
-    dim = ck_reg.shape[-1]
-    return (dim**-1)*torch.linalg.matrix_norm(ck_reg, ord='fro') # [window-2]
+    return torch.linalg.matrix_norm(ck_reg, ord='fro') # [window-2]
 
 def metric_reg(covs: torch.Tensor) -> torch.Tensor:
     cov_eigvals = torch.linalg.eigvalsh(covs)
     cov_eigvals = cov_eigvals.clamp(min=0).sort(descending=True, dim=-1).values
     return torch.mean(1 - cov_eigvals - torch.special.entr(cov_eigvals), dim = -1) # [window]
 
-def cca_loss(covs: torch.Tensor, cross_covs_1: torch.Tensor) -> torch.Tensor:
-    cca_1 = torch.linalg.lstsq(covs[:-1], cross_covs_1).solution
-    cca_2 = torch.linalg.lstsq(covs[1:], torch.transpose(cross_covs_1, 1, 2)).solution
-    cca = torch.bmm(cca_1, cca_2).diagonal(dim1=-2, dim2=-1)
-    return -1*cca.sum(-1) # [window-1]
-    # cov_pinv = torch.linalg.pinv(covs, hermitian=True)
-    # cca = cov_pinv[:-1].bmm(cross_covs_1).bmm(cov_pinv[1:]).bmm(torch.transpose(cross_covs_1, -1, -2))
-    # cca = torch.einsum('...ii->...', cca)
-    # return -1*cca #Trace is linear, so tr(mean(A_1, ..., A_n)) = mean(tr(A_1), ..., tr(A_n))
+def deepproj_loss(covs:torch.Tensor, cross_covs_1:torch.Tensor)-> torch.Tensor:
+    op_norms = torch.linalg.matrix_norm(covs, ord=2)
+    fro_norms = torch.linalg.matrix_norm(cross_covs_1, ord='fro')
+    return -1*(fro_norms**2)/(op_norms[:-1]*op_norms[1:]) # [window-1]
 
-def shifted_bcov(feats: torch.Tensor, shift: int = 0) -> torch.Tensor:
-    # feats.shape = [batch,window,d]
-    _, window, d = feats.shape
-    if shift == 0:
-        feats = feats.reshape(-1, d)
-        covs =  torch.bmm(feats.unsqueeze(2), feats.unsqueeze(1))
-        covs = covs.reshape(-1, window, d, d) 
-        return covs.mean(0) # [window, out_channels, out_channels]
-    else:
-        #Rolling feats
-        rolled_feats = torch.roll(feats, -shift, 1).reshape(-1, d)
-        feats = feats.reshape(-1, d)
-        cross_covs = torch.bmm(feats.unsqueeze(2), rolled_feats.unsqueeze(1))
-        cross_covs = cross_covs.reshape(-1, window, d, d)
-        cross_covs = cross_covs.mean(0) # [window, out_channels, out_channels], the last element should be ignored
-        return cross_covs[:-shift]
+def cca_loss(covs: torch.Tensor, cross_covs_1: torch.Tensor) -> torch.Tensor:
+    cca_1 = torch.bmm(stable_bpinv(covs[:-1]), cross_covs_1)
+    cca_2 = torch.bmm(stable_bpinv(covs[1:]), torch.transpose(cross_covs_1, -1, -2))
+    cca = torch.bmm(cca_1, cca_2).diagonal(offset = 0, dim1=-2, dim2=-1)
+    return -1*cca.sum(-1)
 
 class KoopmanDiffConv(pl.LightningModule):
     def __init__(self, configs: JsonObj, adj_mat: torch.Tensor, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
@@ -77,7 +79,6 @@ class KoopmanDiffConv(pl.LightningModule):
             if num_units > 2:
                 conv_units += [mod for _ in range(num_units - 2) for mod in (DiffusionGraphConv(filters, hidden_channels, n_sensors, num_diffusion_iters, hidden_channels, bias), torch.nn.ReLU())]
             conv_units.append(DiffusionGraphConv(filters, hidden_channels, n_sensors, num_diffusion_iters, out_channels, bias))
-
         self.net = torch.nn.Sequential(*conv_units) 
         self.optimizer = optimizer
         self.optim_kwargs = optim_kargs
@@ -87,69 +88,64 @@ class KoopmanDiffConv(pl.LightningModule):
         return self.net(traj)
     
     def training_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
-        in_channels = batch.shape[-1]
-        feats = self.net(batch.reshape(-1, self.n_sensors, in_channels))
-        out_channels = self.n_sensors*self.configs.net.out_channels
-        feats = feats.reshape(-1, out_channels)
-        feats = feats.reshape(-1, self.configs.net.window, out_channels)
-        covs = shifted_bcov(feats)
-        cross_covs_1 = shifted_bcov(feats, 1)
-        cross_covs_2 = shifted_bcov(feats, 2)
+        B, T, N, d_in = batch.shape
+        feats = self.net(batch.reshape(B*T, N, d_in))
+        _, N, d_out = feats.shape
+        feats = feats.reshape(B, T, N*d_out)
+        feats *= torch.rsqrt(torch.tensor(N*d_out, dtype=feats.dtype, device=feats.device))
+        wandb.log({"features": wandb.Histogram(feats.detach().cpu().numpy())})
 
-        deepp = torch.mean(bdeepp_loss(covs, cross_covs_1)) # [window-1]
+        covs = cross_bcov(feats) # [window, d_out*N, d_out*N]
+        cross_covs_1 = cross_bcov(feats, 1) # [window-1, d_out*N, d_out*N]
+        cross_covs_2 = cross_bcov(feats, 2) # [window-2, d_out*N, d_out*N]
+
+        #Losses
+        deepproj = torch.mean(deepproj_loss(covs, cross_covs_1))
         cca = torch.mean(cca_loss(covs, cross_covs_1))
-
-        for dt in range(2, self.configs.net.window - 1):
-            deepp += torch.mean(bdeepp_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
-            cca += torch.mean(cca_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
-        deepp /= (self.configs.net.window - 1)
-        cca /= (self.configs.net.window -1)
-
         #Metric regularization
         reg = metric_reg(covs) # [window]
         reg = self.configs.training.reg*torch.mean(reg)
         #Chapman-Kolmogorov regularization
-        chapman_kolmogorov = self.configs.training.ck_reg*ck_reg(cross_covs_1, cross_covs_2) # [window-2]
-        chapman_kolmogorov = torch.mean(chapman_kolmogorov)
+        chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
+        chapman_kolmogorov = self.configs.training.ck_reg*torch.mean(chapman_kolmogorov)
         #Full loss
-        loss = deepp + reg
+        loss = deepproj + reg + chapman_kolmogorov
          
         logging_dict = {
             'train/avg_cca': -1*cca,
+            'train/avg_deepp_noreg': -1*deepproj,
             'train/avg_ck': chapman_kolmogorov,
             'train/avg_reg': reg,
-            'train/avg_deepp_noreg': -1*deepp,
         }
         self.log_dict(logging_dict)
         return loss
     
     def validation_step(self, batch: torch.Tensor, batch_idx: int) -> torch.Tensor:
-        in_channels = batch.shape[-1]
-        feats = self.net(batch.reshape(-1, self.n_sensors, in_channels))
-        out_channels = self.n_sensors*self.configs.net.out_channels
-        feats = feats.reshape(-1, out_channels) #Linear kernel mean embedding [batch*window, out_channels]
-        feats = feats.reshape(-1, self.configs.net.window, out_channels)
-        covs = shifted_bcov(feats)
-        cross_covs_1 = shifted_bcov(feats, 1)
-        cross_covs_2 = shifted_bcov(feats, 2)
+        B, T, N, d_in = batch.shape
+        feats = self.net(batch.reshape(B*T, N, d_in))
+        _, N, d_out = feats.shape
+        feats = feats.reshape(B, T, N*d_out)
+        feats *= torch.rsqrt(torch.tensor(N*d_out, dtype=feats.dtype, device=feats.device))
 
-        deepp = torch.mean(bdeepp_loss(covs, cross_covs_1)) # [window-1]
+        covs = cross_bcov(feats) # [window, d_out*N, d_out*N]
+        cross_covs_1 = cross_bcov(feats, 1) # [window-1, d_out*N, d_out*N]
+        cross_covs_2 = cross_bcov(feats, 2) # [window-2, d_out*N, d_out*N]
+
+        #Losses
+        deepproj = torch.mean(deepproj_loss(covs, cross_covs_1))
         cca = torch.mean(cca_loss(covs, cross_covs_1))
-        for dt in range(2, self.configs.net.window - 1):
-            deepp += torch.mean(bdeepp_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
-            cca += torch.mean(cca_loss(covs[:-(dt-1)], shifted_bcov(feats, dt)))
-        deepp /= (self.configs.net.window - 1)
-        cca /= (self.configs.net.window - 1)
-
-        #Chapman-Kolmogorov error
-        chapman_kolmogorov = self.configs.training.ck_reg*ck_reg(cross_covs_1, cross_covs_2) # [window-2]
-        chapman_kolmogorov = torch.mean(chapman_kolmogorov)
-
+        #Metric regularization
+        reg = metric_reg(covs) # [window]
+        reg = self.configs.training.reg*torch.mean(reg)
+        #Chapman-Kolmogorov regularization
+        chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
+        chapman_kolmogorov = self.configs.training.ck_reg*torch.mean(chapman_kolmogorov)
 
         logging_dict = {
             'val/avg_cca': -1*cca,
+            'val/avg_deepp_noreg': -1*deepproj,
             'val/avg_ck': chapman_kolmogorov,
-            'val/avg_deepp_noreg': -1*deepp,
+            'val/avg_reg': reg,
         }
         self.log_dict(logging_dict)
         
