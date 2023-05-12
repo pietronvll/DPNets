@@ -48,6 +48,7 @@ def metric_reg(covs: torch.Tensor) -> torch.Tensor:
     cov_eigvals = torch.linalg.eigvalsh(covs)
     cov_eigvals = cov_eigvals.clamp(min=0).sort(descending=True, dim=-1).values
     return torch.mean(1 - cov_eigvals - torch.special.entr(cov_eigvals), dim = -1) # [window]
+    #return torch.mean(cov_eigvals**2, dim = -1)
 
 def deepproj_loss(covs:torch.Tensor, cross_covs_1:torch.Tensor)-> torch.Tensor:
     op_norms = torch.linalg.matrix_norm(covs, ord=2)
@@ -69,13 +70,13 @@ class KoopmanLin(pl.LightningModule):
         self.net = torch.nn.Sequential(
             torch.nn.Linear(in_channels*self.n_sensors, 128),
             torch.nn.ReLU(),
-            torch.nn.Linear(128, 128),
+            torch.nn.Linear(128, 512),
             torch.nn.ReLU(),
-            torch.nn.Linear(128, 128),
+            torch.nn.Linear(512, 1024),
             torch.nn.ReLU(),
-            torch.nn.Linear(128, 64),
+            torch.nn.Linear(1024, 128),
             torch.nn.ReLU(),
-            torch.nn.Linear(64, self.out_channels)
+            torch.nn.Linear(128, self.out_channels)
         )
         self.optimizer = optimizer
         self.optim_kwargs = optim_kargs
@@ -102,7 +103,7 @@ class KoopmanLin(pl.LightningModule):
         chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
         chapman_kolmogorov = self.configs.training.ck_reg*torch.mean(chapman_kolmogorov)
         #Full loss
-        loss = cca + reg + chapman_kolmogorov
+        loss = self.configs.net.out_channels + cca + reg + chapman_kolmogorov
          
         logging_dict = {
             'train/avg_cca': -1*cca,

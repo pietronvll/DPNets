@@ -29,7 +29,7 @@ def loop(configs, db_path, ckpt_path):
     profiler = pl.profilers.AdvancedProfiler(dirpath=os.path.join(ckpt_path, 'prof.txt'))
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
     ckpt_callback = pl.callbacks.ModelCheckpoint(
-        monitor='val/avg_cca',
+        monitor='train/avg_cca',
         dirpath = ckpt_path,
         mode = 'max', 
         save_top_k = 5, 

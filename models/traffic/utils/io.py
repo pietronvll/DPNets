@@ -84,7 +84,7 @@ class METR_LA(torch.utils.data.Dataset):
         _, _, adj_mat = pickle.load(open(os.path.join(data_path, 'adj_mx.pkl'), 'rb'), encoding='latin1')
         self.adj_mat = torch.from_numpy(adj_mat).to(device)
         self.n_sensors = self.node_features.shape[1]
-        self.n_features = (self.memory + 1)*self.node_features.shape[2]
+        self.n_features = (self.memory + 1)*self.node_features.shape[2] + 1
 
     def __getitem__(self, index):
         data_window = []
@@ -95,8 +95,8 @@ class METR_LA(torch.utils.data.Dataset):
                 data_window.append(self.node_features[m_idx + index*self.window: m_idx + (index+1)*self.window])
         data_window = torch.cat(data_window, dim=2)
         #Add a feature with the relative position inside the window.
-        # time_in_window = (self.window**-1)*torch.arange(self.window, device=data_window.device).unsqueeze(1).expand(-1, self.n_sensors).unsqueeze(2)
-        # data_window = torch.cat([data_window, time_in_window], dim=2)
+        time_in_window = (self.window**-1)*torch.arange(self.window, device=data_window.device).unsqueeze(1).expand(-1, self.n_sensors).unsqueeze(2)
+        data_window = torch.cat([data_window, time_in_window], dim=2)
         return data_window
     
     def __len__(self):
