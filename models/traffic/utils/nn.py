@@ -103,7 +103,7 @@ class KoopmanLin(pl.LightningModule):
         chapman_kolmogorov = ck_reg(cross_covs_1, cross_covs_2) # [window-2]
         chapman_kolmogorov = self.configs.training.ck_reg*torch.mean(chapman_kolmogorov)
         #Full loss
-        loss = self.configs.net.out_channels + cca + reg + chapman_kolmogorov
+        loss = deepproj + reg
          
         logging_dict = {
             'train/avg_cca': -1*cca,
