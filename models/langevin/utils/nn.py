@@ -8,5 +8,5 @@ class MLP(nn.Module):
         for i, width in enumerate(self.layer_widths):
             x = nn.Dense(width, name=f'lin_{i}')(x)
             if i != len(self.layer_widths) - 1:
-                x = nn.relu(x)
+                x = nn.celu(x)
         return x

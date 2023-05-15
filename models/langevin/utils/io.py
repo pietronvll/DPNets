@@ -1,6 +1,7 @@
 from pathlib import Path
 import pandas as pd
 import jax.numpy as jnp
+import numpy as np
 from jaxtyping import Float, Array
 
 def load_data(model_path: Path, split = 'train') -> tuple[Float[Array, 'n'], dict]:
@@ -19,3 +20,9 @@ def load_data(model_path: Path, split = 'train') -> tuple[Float[Array, 'n'], dic
         return data[test_idx], metadata
     else:
         raise ValueError(f"split must be one of ['train', 'val', 'test'], got {split}")
+
+def load_evd_ref_data(model_path: Path):
+    data_file = model_path / 'data' / 'ref_evd_1025_pts.npz'
+    with jnp.load(data_file) as data:
+        parsed_data = {'values': data['values'], 'vectors': data['vectors'], 'density': data['density'], 'x': data['domain_sample']}
+    return parsed_data

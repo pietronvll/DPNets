@@ -8,14 +8,13 @@ def deep_proj_P(cov: Float[Array, "d d"], dCov: Float[Array, "d d"], eps: Scalar
     estimator = jnp.matmul(spd_inv(cov, eps = eps), dCov, precision=precision)
     return jnp.trace(estimator)
 
-def deep_proj_S(cov: Float[Array, "d d"], dCov: Float[Array, "d d"]) -> Scalar:
-    op_norm = jnp.linalg.norm(cov, ord=2)
-    return jnp.trace(dCov)/op_norm
-
 def metric_reg(cov: Float[Array, "d d"], reg: Scalar = 1, eps: Scalar = 1e-6) -> Scalar:
     vals = jnp.linalg.eigvalsh(cov)
     vals = jnp.where(vals > eps, vals, 0)
     return reg*jnp.mean(1 - vals - entr(vals))
+
+def fro_metric_reg(cov: Float[Array, "d d"], reg: Scalar = 1) -> Scalar:
+    return reg*jnp.linalg.norm(cov - jnp.eye(cov.shape[0]), ord='fro')**2
 
 def spd_inv(A: Float[Array, "d d"], eps: Scalar = 1e-6, strategy: str = 'trunc') -> Float[Array, "d d"]:
     """

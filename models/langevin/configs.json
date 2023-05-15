@@ -1,18 +1,19 @@
 {
     "project_name": "generator-langevin",
-    "mlp_layers": [32, 64, 128, 128, 64, 16],
-    "lr": 1e-6,
-    "metric_reg": 1e-1,
+    "mlp_layers": [32, 64, 128, 128, 64, 4],
+    "lr": 1e-3,
+    "metric_reg": 50,
     "validation": {
         "batch_size": 8192,
-        "shuffle": true
+        "shuffle": true,
+        "every_n_epochs": 10
     },
     "training": {
         "batch_size": 8192,
         "shuffle": true,
-        "log_every": 100,
-        "max_epochs": 1000
+        "log_every": 2,
+        "max_epochs": 500
     },
-    "seed": 42
-    
+    "seed": 42,
+    "estimator_reg": 1e-5   
 }
