@@ -31,7 +31,8 @@ class DeepGraphKernel(pl.LightningModule):
         out_cov = norm_cov*(phi_Y.T @ phi_Y)
         cross_cov = norm_cov*(phi_X.T @ phi_Y)
         
-        revamp =  DEEPP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
+        #revamp =  DEEPP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
+        revamp = CCA_loss(in_cov, out_cov, cross_cov, strategy='trunc')
         if batch_idx % self.configs.training.log_every == 0:
             revamp_noreg =  -1.0*DEEPP_loss(in_cov, out_cov, cross_cov, reg=0.0)
             vamp2 = -1.0*CCA_loss(in_cov, out_cov, cross_cov, strategy='pinv')
@@ -119,6 +120,7 @@ class ContinuousTimeDeepGraphKernel(pl.LightningModule):
         cross_cov = norm_cov*(phi_X.T @ dphi)
         
         revamp =  DEEPP_loss(in_cov, out_cov, cross_cov, reg=self.configs.training.reg, reg_strategy=self.configs.training.reg_strategy)
+        #revamp = CCA_loss(in_cov, out_cov, cross_cov, strategy='trunc')
         if batch_idx % self.configs.training.log_every == 0:
             revamp_noreg =  -1.0*DEEPP_loss(in_cov, out_cov, cross_cov, reg=0.0)
             vamp2 = -1.0*CCA_loss(in_cov, out_cov, cross_cov, strategy='pinv')

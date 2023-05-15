@@ -23,7 +23,7 @@ def loop(configs: JsonObj, db_path: os.PathLike, ckpt_path: os.PathLike):
     optim_kwargs = {'lr': configs.opt.learning_rate}
     #Model
     n_atoms = dataset[0][schnetpack.properties.n_atoms].item()
-    model = ContinuousTimeDeepGraphKernel(configs, n_atoms, optimizer, optim_kargs=optim_kwargs, dt = configs.data.dt)
+    model = DeepGraphKernel(configs, n_atoms, optimizer, optim_kargs=optim_kwargs)
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
     ckpt_callback = pl.callbacks.ModelCheckpoint(
