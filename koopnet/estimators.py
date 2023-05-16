@@ -153,7 +153,7 @@ def naive_predict(
     output_raw_data: Float[Array, "n dim"],
     rank: Optional[int] = None,
     ) -> Float[Array, "dim"]:
-
+    #Legacy code!!!
     if rank is not None:
         _, idxs = jax.lax.top_k(fitted_estimator.values, rank)
         U = (fitted_estimator.vectors)[:, idxs]
@@ -169,3 +169,29 @@ def naive_predict(
     )
     num_data = float(input_data.shape[0])
     return jax.lax.reciprocal(num_data)*x
+
+def predict(
+    phi_X: Float[Array, "n d"],
+    fitted_estimator: RealLinalgDecomposition, 
+    phi_training_X: Float[Array, "n d"],
+    phi_training_Y: Float[Array, "n d"],
+    training_Y: Float[Array, "n dim"],
+    num_steps: int = 1,
+    rank: Optional[int] = None,
+    ) -> Float[Array, "dim"]:
+
+    if rank is not None:
+        _, idxs = jax.lax.top_k(fitted_estimator.values, rank)
+        U = (fitted_estimator.vectors)[:, idxs]
+    else:
+        U = fitted_estimator.vectors
+
+    phi_X_mul_U = jnp.matmul(phi_X, U)
+    num_data = float(training_Y.shape[0])
+    phi_training_X_mul_training_Y = jax.lax.reciprocal(num_data)*jnp.matmul(phi_training_X.T, training_Y)
+    training_cross_cov = jnp.matmul(phi_training_X.T, phi_training_Y)*jax.lax.reciprocal(float(phi_training_X.shape[0]))
+    U_cross_U = jnp.linalg.multi_dot([U.T, training_cross_cov, U])
+    U_cross_U = np.asarray(U_cross_U)
+    M = np.linalg.matrix_power(U_cross_U, num_steps-1)
+    M = jnp.asarray(M)
+    return jnp.linalg.multi_dot([phi_X_mul_U, M, phi_training_X_mul_training_Y])

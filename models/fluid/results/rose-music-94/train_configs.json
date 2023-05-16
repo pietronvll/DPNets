@@ -1,0 +1,16 @@
+{
+    "lr": 0.001,
+    "seed": 42,
+    "ck_reg": 0.01,
+    "training": {
+        "shuffle": true,
+        "log_every": 10,
+        "batch_size": 98,
+        "max_epochs": 10000
+    },
+    "subsample": 2,
+    "metric_reg": 5,
+    "max_lagtime": 2,
+    "num_features": 32,
+    "project_name": "fluid-dynamics"
+}

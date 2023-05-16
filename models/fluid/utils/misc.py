@@ -24,6 +24,10 @@ def metric_reg(cov: Float[Array, "d d"], reg: Scalar = 1, eps: Scalar = 1e-6) ->
 def fro_metric_reg(cov: Float[Array, "d d"], reg: Scalar = 1) -> Scalar:
     return reg*jnp.linalg.norm(cov - jnp.eye(cov.shape[0]), ord='fro')**2
 
+def chapman_kolmogorov_reg(cov_01: Float[Array, "d d"], cov_12: Float[Array, "d d"],cov_02: Float[Array, "d d"], reg:Scalar = 1) -> Scalar:
+    approx_cov_12 = jnp.matmul(cov_01, cov_12, precision=precision)
+    return reg*jnp.linalg.norm(approx_cov_12 - cov_12, ord='fro')**2
+
 def spd_inv(A: Float[Array, "d d"], eps: Scalar = 1e-6, strategy: str = 'trunc') -> Float[Array, "d d"]:
     """
     Truncated eigenvalue decomposition of A
