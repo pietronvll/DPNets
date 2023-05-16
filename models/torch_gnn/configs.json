@@ -15,7 +15,7 @@
     "training": {
         "log_every": 100,
         "epochs": 100,
-        "batch_size":64,
+        "batch_size":192,
         "shuffle": true,
         "reg": 1e-2,
         "reg_strategy": "von_neumann"

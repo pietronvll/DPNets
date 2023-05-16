@@ -19,7 +19,7 @@ def prepare_koopman_fit(model_path, ckpt_path,  sample_size):
     data_path = os.path.split(db_path)[0]
     cache_path = os.path.join(data_path, 'cache')
     nb_list_transform = schnetpack.transform.CachedNeighborList(cache_path, schnetpack.transform.MatScipyNeighborList(cutoff=configs.data.cutoff), keep_cache=True)
-    in_transforms = [schnetpack.transform.CastTo32(), nb_list_transform]
+    in_transforms = [schnetpack.transform.CastTo32(), nb_list_transform, schnetpack.transform.CountNeighbors()]
 
     dataset = schnetpack.data.ASEAtomsData(str(db_path), transforms=in_transforms)
     logging.info(f"Loaded {len(dataset)} frames from {db_path}.")
@@ -34,20 +34,26 @@ def prepare_koopman_fit(model_path, ckpt_path,  sample_size):
     phi_Y = []
     idxs_X = []
     idxs_Y = []
+    num_neighbors = []
     processed_samples = 0
     while processed_samples < sample_size:
-        batch = next(iter(dataloader))
+        batch = next(iter(dataloader))        
         processed_samples += batch_size
-        print(f'Processed {processed_samples} samples')
+        # Print progress with carriage return
+        print(f'Processed {processed_samples} samples', end='\r')
         with torch.no_grad():
-            features = model(batch)['scalar_representation']
+            _feats = model(batch)
+            list_neigs = _feats[schnetpack.properties.n_nbh]
+            for neigs in list_neigs:
+                num_neighbors.append(neigs)
+            features = _feats['scalar_representation']
             phi = features.reshape(batch_size*2, n_atoms, configs.network.n_final_features)
             phi_kme = linear_kernel_mean_embedding(phi)
             phi_X.append(phi_kme[::2])
             phi_Y.append(phi_kme[1::2])
             idxs_X.append(batch['_idx'][::2])
             idxs_Y.append(batch['_idx'][1::2])
-
+    print(f'Average number of neighbors is {sum(num_neighbors)/len(num_neighbors):.0f}')
     phi_X = torch.cat(phi_X, dim=0)
     phi_Y = torch.cat(phi_Y, dim=0)
     idxs_X = torch.cat(idxs_X, dim=0)
