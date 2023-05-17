@@ -26,8 +26,7 @@ model_dir = Path(__file__).parent.parent
 def loop(configs: JsonObj, key: Key):
     #Data loading
     full_data = load_data(model_dir)
-    dataset = merge_channels(full_data, split='train')
-    dataset = dataset[:, ::configs.subsample, ::configs.subsample, :]
+    dataset, _ = merge_channels(full_data, split='train', subsample = configs.subsample)
     #Init logger
     run = wandb.init(project=configs.project_name, config=configs.to_dict(), entity='csml')
     logging.info(f"wandb run {run.name} started")

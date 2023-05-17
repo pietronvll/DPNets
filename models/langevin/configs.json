@@ -6,12 +6,12 @@
     "validation": {
         "batch_size": 8192,
         "shuffle": true,
-        "every_n_epochs": 10
+        "log_every": 10
     },
     "training": {
         "batch_size": 8192,
-        "shuffle": true,
-        "log_every": 2,
+        "shuffle": false,
+        "log_every": 10,
         "max_epochs": 500
     },
     "seed": 42,

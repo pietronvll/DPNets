@@ -1,13 +1,11 @@
 import os
-os.environ['CUDA_VISIBLE_DEVICES'] = ''
 import pickle
 from pathlib import Path
 from typing import Mapping, Callable
-import numpy as np
 import logging
 import jax
-import optax
 import jax.numpy as jnp
+import optax
 import wandb
 import rich.progress
 from rich.console import Console
@@ -21,6 +19,8 @@ from models.langevin.utils.nn import MLP
 from models.langevin.utils.misc import deep_proj_P, metric_reg, fro_metric_reg
 from flax.training.train_state import TrainState
 from orbax.checkpoint import CheckpointManager, CheckpointManagerOptions, Checkpointer, PyTreeCheckpointHandler
+import numpy as np
+
 
 CPU_DEVICE = jax.devices('cpu')[0]
 precision = jax.lax.Precision.HIGHEST
@@ -45,7 +45,8 @@ class AutoResettingIterator:
             return next(self.iterator)
 
 
-def loop(configs: JsonObj, key: Key):
+def loop(configs: JsonObj):
+    key = jax.random.PRNGKey(configs.seed)
     #Data loading
     ref_evd = load_evd_ref_data(model_dir)
     train_dataset, metadata = load_data(model_dir, split = 'train')
@@ -62,6 +63,7 @@ def loop(configs: JsonObj, key: Key):
     _ref_data = train_dataset[0, 0][None, None]
     print(net.tabulate(key, _ref_data))
     variables = net.init(key, _ref_data)
+    #schedule = optax.cosine_decay_schedule(init_value=configs.lr, decay_steps=configs.training.max_epochs*batches_in_epoch)
     tx = optax.adam(learning_rate=configs.lr)
     state = TrainState.create(apply_fn=net.apply, params=variables['params'], tx=tx)
 
@@ -87,7 +89,7 @@ def loop(configs: JsonObj, key: Key):
             dCov = jnp.matmul(psi.T, genPsi, precision=precision)
             P = deep_proj_P(cov, dCov) 
             reg = fro_metric_reg(cov, configs.metric_reg)
-            loss = reg
+            loss = -P + reg
             metrics = {'train/loss': loss, 'train/P': P, 'train/reg': reg}
             return loss, metrics
         (loss, metrics), grads = jax.value_and_grad(loss_fn, has_aux=True)(state.params)
@@ -139,22 +141,22 @@ def loop(configs: JsonObj, key: Key):
                 #Logging      
                 if state.step%configs.training.log_every == 0:                      
                     wandb.log(metrics, step = state.step)
+                if state.step%configs.validation.log_every == 0:
+                    val_batch = val_dataset[next(val_sampler)]
+                    metrics, covs_and_estimators = evaluate(state, val_batch)
+                    eigenvalues = get_validation_eigenvalues(covs_and_estimators)
+                    eigenvalues['RRR_abserr'] = jnp.abs(eigenvalues['RRR'] - ref_evd['values'])
+                    eigenvalues['PCR_abserr'] = jnp.abs(eigenvalues['PCR'] - ref_evd['values']) 
+                    eigenvalues_dump.append(eigenvalues)
+                    #Checkpointing
+                    ckpt = {'state': state}
+                    ckpt_manager.save(state.step, ckpt, metrics = {'P': float(metrics['val/P'])})
+                    #Logging
+                    wandb.log(metrics, step = state.step) 
                 pbar.update(epoch_task, advance=1)
             pbar.reset(epoch_task)
             pbar.update(training_task, advance=1, loss=loss)
-            #Validation at the end of any epoch
-            if epoch%configs.validation.every_n_epochs == 0:
-                val_batch = val_dataset[next(val_sampler)]
-                metrics, covs_and_estimators = evaluate(state, val_batch)
-                eigenvalues = get_validation_eigenvalues(covs_and_estimators)
-                eigenvalues['RRR_abserr'] = jnp.abs(eigenvalues['RRR'] - ref_evd['values'])
-                eigenvalues['PCR_abserr'] = jnp.abs(eigenvalues['PCR'] - ref_evd['values']) 
-                eigenvalues_dump.append(eigenvalues)
-                #Checkpointing
-                ckpt = {'state': state}
-                ckpt_manager.save(state.step, ckpt, metrics = {'P': float(metrics['val/P'])})
-                #Logging
-                wandb.log(metrics, step = state.step) 
+            
     with open(model_dir / 'checkpoints' / run.name / f'evd_ckpt.pkl', 'wb') as f:
         pickle.dump(eigenvalues_dump, f)  
     wandb.finish()
@@ -205,5 +207,4 @@ def init_pbar() -> rich.progress.Progress:
 
 if __name__ == "__main__":
     configs = load_json(model_dir / 'configs.json')
-    key = jax.random.PRNGKey(configs.seed)
-    loop(configs, key)
+    loop(configs)

@@ -11,9 +11,7 @@ import jax.lax
 import jax
 
 from jaxtyping import Float, Complex, Array
-
 import optax
-from torch.utils.tensorboard import SummaryWriter
 
 #MISC
 from einops import einsum 
@@ -67,9 +65,7 @@ def tikhonov_regression(
     input_covariance: Float[Array, "d d"],
     tikhonov_reg: float,
     ) -> RealLinalgDecomposition:
-
     reg_input_covariance = input_covariance + tikhonov_reg*jnp.eye(input_covariance.shape[0], dtype=input_covariance.dtype)
-
     Lambda, Q = jnp.linalg.eigh(reg_input_covariance)
     rsqrt_Lambda = jnp.diag(jax.lax.rsqrt(Lambda))
     return RealLinalgDecomposition(Lambda, Q@rsqrt_Lambda)
@@ -81,7 +77,6 @@ def iterative_regression(
     learning_rate:float=1.0, 
     momentum:bool=None, 
     nesterov:bool=False,
-    tensorboard:bool=False
     ) -> Float[Array, "d d"]:
     
     d = input_data.shape[1]
@@ -96,17 +91,15 @@ def iterative_regression(
         updates, opt_state = optimizer.update(grads, opt_state, estimator)
         estimator = optax.apply_updates(estimator, updates)
         return estimator, opt_state, loss_value
-    if tensorboard:
-        writer = SummaryWriter()
     for k in range(num_iterations):
         estimator, opt_state, loss_value = step(estimator, opt_state, input_data, output_data)
-        if tensorboard and (k%10 == 0):
-            writer.add_scalar("Loss/training", np.asarray(loss_value), k)
-            _estim = np.asarray(estimator)
-            _vals = np.linalg.eigvals(_estim)
-            _leading_vals = np.sort_complex(_vals)[::-1][:3]
-            writer.add_scalars("Eigenvalues/real_part", dict(zip(['1','2','3'], _leading_vals.real)), k)
-            writer.add_scalars("Eigenvalues/imaginary_part", dict(zip(['1','2','3'], _leading_vals.imag)), k)
+        # if tensorboard and (k%10 == 0):
+        #     writer.add_scalar("Loss/training", np.asarray(loss_value), k)
+        #     _estim = np.asarray(estimator)
+        #     _vals = np.linalg.eigvals(_estim)
+        #     _leading_vals = np.sort_complex(_vals)[::-1][:3]
+        #     writer.add_scalars("Eigenvalues/real_part", dict(zip(['1','2','3'], _leading_vals.real)), k)
+        #     writer.add_scalars("Eigenvalues/imaginary_part", dict(zip(['1','2','3'], _leading_vals.imag)), k)
     return estimator
 
 #Functions to add: training error, test error, reconstruction (naive and via pre-image)
@@ -194,4 +187,4 @@ def predict(
     U_cross_U = np.asarray(U_cross_U)
     M = np.linalg.matrix_power(U_cross_U, num_steps-1)
     M = jnp.asarray(M)
-    return jnp.linalg.multi_dot([phi_X_mul_U, M, phi_training_X_mul_training_Y])
+    return jnp.linalg.multi_dot([phi_X_mul_U, M, U.T, phi_training_X_mul_training_Y])

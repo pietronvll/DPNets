@@ -1,14 +1,14 @@
 {
     "project_name": "fluid-dynamics",
     "num_features": 32,
-    "lr": 1e-3,
+    "lr": 1e-4,
     "metric_reg": 5,
-    "ck_reg": 1e-1,
+    "ck_reg": 50,
     "training": {
         "batch_size": 0,
         "shuffle": true,
         "log_every": 10,
-        "max_epochs": 2000
+        "max_epochs": 5000
     },
     "seed": 42,
     "max_lagtime": 2,

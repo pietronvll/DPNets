@@ -9,7 +9,7 @@ import jax.numpy as jnp
 import argparse
 import pickle
 from jaxtyping import Key, Float, Array
-from koopnet.estimators import tikhonov_regression, predict
+from koopnet.estimators import reduced_rank_regression, tikhonov_regression, predict, eig
 from koopnet.io import load_json
 from koopnet.typing import JsonObj
 from models.fluid.utils.io import load_data, merge_channels
@@ -36,11 +36,8 @@ def evaluate(eval_configs: JsonObj, run_name:str):
     dump_json(eval_configs, results_dir / 'eval_configs.json')
     #Load the data
     full_data = load_data(model_dir)
-    test_data = merge_channels(full_data, split='test')
-    subsample = configs['subsample']
-    test_data = test_data[:, ::subsample, ::subsample, :]
-    train_data = merge_channels(full_data, split='train')
-    train_data = train_data[:, ::subsample, ::subsample, :]
+    test_data, (mean, std) = merge_channels(full_data, split='test', subsample=configs['subsample'])
+    train_data, _ = merge_channels(full_data, split='train', subsample=configs['subsample'])
     W, H = train_data.shape[1:3]
     train_Y = jnp.reshape(train_data[1:, ..., -1], (-1, W*H)) #Loading the last channel, corresponding to concentration
     test_Y = jnp.reshape(test_data[..., -1], (-1, W*H))
@@ -49,6 +46,7 @@ def evaluate(eval_configs: JsonObj, run_name:str):
     test_features = net.apply({'params': params}, test_data)
     train_covs = compute_covs(train_features)
     koopman = tikhonov_regression(train_covs[0], eval_configs.tikhonov_reg)
+    koop_vals = eig(koopman, train_covs[1]).values
     mse = []
     true = []
     pred = []
@@ -67,7 +65,8 @@ def evaluate(eval_configs: JsonObj, run_name:str):
         'steps': forecasting_steps,
         'Y_true': true,
         'Y_pred': pred,
-        'configs': configs
+        'configs': configs,
+        'evals': koop_vals
     }
     with open(results_dir / 'results.pkl', 'wb') as f:
         pickle.dump(results, f)
