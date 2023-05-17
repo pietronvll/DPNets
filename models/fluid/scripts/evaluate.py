@@ -19,7 +19,7 @@ from orbax.checkpoint import CheckpointManager, Checkpointer, PyTreeCheckpointHa
 precision = jax.lax.Precision.HIGHEST
 model_dir = Path(__file__).parent.parent
 
-def evaluate(eval_configs: JsonObj, run_name:str):
+def evaluate(eval_configs: JsonObj, run_name:str, channel: int = -1):
     ckpt_dir = model_dir / 'checkpoints' / run_name
     #Check if the checkpoint directory exists otherwise throw an error
     configs = get_wandb_run(run_name)
@@ -39,8 +39,8 @@ def evaluate(eval_configs: JsonObj, run_name:str):
     test_data, (mean, std) = merge_channels(full_data, split='test', subsample=configs['subsample'])
     train_data, _ = merge_channels(full_data, split='train', subsample=configs['subsample'])
     W, H = train_data.shape[1:3]
-    train_Y = jnp.reshape(train_data[1:, ..., -1], (-1, W*H)) #Loading the last channel, corresponding to concentration
-    test_Y = jnp.reshape(test_data[..., -1], (-1, W*H))
+    train_Y = jnp.reshape(train_data[1:, ..., channel], (-1, W*H)) #Loading the last channel, corresponding to concentration
+    test_Y = jnp.reshape(test_data[..., channel], (-1, W*H))
     #Evaluate the model
     train_features = net.apply({'params': params}, train_data)
     test_features = net.apply({'params': params}, test_data)

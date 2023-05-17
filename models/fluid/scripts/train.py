@@ -58,7 +58,7 @@ def loop(configs: JsonObj, key: Key):
             if len(cross_covs) == 2:
                 cross_cov_2 = jnp.matmul(phi[0].T, phi[2], precision=precision)
                 ck_reg = chapman_kolmogorov_reg(*cross_covs, cross_cov_2, configs.ck_reg)
-                loss += ck_reg
+                loss += ck_reg -deep_proj_S(covs[0], covs[2], cross_cov_2)
                 metrics['train/ck_reg'] = ck_reg        
             return loss, (metrics, cov_eigvalsh)
         (loss, aux), grads = jax.value_and_grad(loss_fn, has_aux=True)(state.params)
