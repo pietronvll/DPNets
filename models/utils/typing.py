@@ -5,14 +5,6 @@ import json
 from json import JSONEncoder
 from copy import deepcopy
 
-class LinalgDecomposition(NamedTuple):
-    values: Complex[Array, "values"]
-    vectors: Complex[Array, "n vectors"]
-
-class RealLinalgDecomposition(NamedTuple):
-    values: Float[Array, "values"]
-    vectors: Float[Array, "n vectors"]
-
 def parse_nested_namespaces(obj:dict) -> dict:
     _d = deepcopy(obj)
     for k, v in _d.items():
