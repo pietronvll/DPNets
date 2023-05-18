@@ -3,12 +3,12 @@ from ase.formula import Formula
 import MDAnalysis as mda
 from tqdm import tqdm
 import os
-from koopnet.io import load_json
-from koopnet.typing import JsonObj
+from models.utils.io import load_json
+from koopnet.typing import JSONNamespace
 import logging
 from schnetpack.data import ASEAtomsData
 
-def trajectory_to_ase_atoms(configs:JsonObj, data_path:str, heavy_only:bool=True):
+def trajectory_to_ase_atoms(configs:JSONNamespace, data_path:str, heavy_only:bool=True):
     topology = configs.data.topology
     trajectory = configs.data.trajectory
     traj_name = os.path.split(trajectory)[-1].split('.')[0]

@@ -1,16 +1,16 @@
 {
-    "project_name": "ala2_feature_learning",
+    "project_name": "ala2",
     "network": {
-        "layer_widths": [64, 128, 128, 64, 64, 32]
+        "layer_widths": [64, 128, 64, 8]
     },
     "opt": {
         "learning_rate": 1e-3
     },
     "training": {
-        "batch_dim":32000,
+        "batch_dim":16000,
         "log_every": 100,
-        "epochs": 10000,
-        "lagtime": 10,
+        "epochs": 1000,
+        "lagtime": 1,
         "von_neumann_reg": 1e-1
     }
 }

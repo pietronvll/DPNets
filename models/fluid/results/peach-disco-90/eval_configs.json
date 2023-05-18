@@ -1,4 +1,0 @@
-{
-    "tikhonov_reg": 0.0001,
-    "max_forecast_steps": 10
-}

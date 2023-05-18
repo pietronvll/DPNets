@@ -1,12 +1,12 @@
 import schnetpack
-from koopnet.typing import JsonObj
+from koopnet.typing import JSONNamespace
 import torch
 from typing import Any
 import pytorch_lightning as pl
 from koopnet.torch.DPL import DEEPP_loss, CCA_loss, linear_kernel_mean_embedding
 
 class DeepGraphKernel(pl.LightningModule):
-    def __init__(self, configs: JsonObj, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
+    def __init__(self, configs: JSONNamespace, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
         super().__init__()
         self.schnet = SchNet(configs)        
         self.n_atoms = n_atoms
@@ -83,7 +83,7 @@ class DeepGraphKernel(pl.LightningModule):
         return optimizer
 
 class ContinuousTimeDeepGraphKernel(pl.LightningModule):
-    def __init__(self, configs: JsonObj, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any], dt: float = 1.0):
+    def __init__(self, configs: JSONNamespace, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any], dt: float = 1.0):
         super().__init__()
         self.schnet = SchNet(configs)        
         self.n_atoms = n_atoms
@@ -180,7 +180,7 @@ class ContinuousTimeDeepGraphKernel(pl.LightningModule):
         return optimizer
 
 class SchNet(schnetpack.model.AtomisticModel):
-    def __init__(self, configs: JsonObj):
+    def __init__(self, configs: JSONNamespace):
         super().__init__(
             input_dtype_str="float32",
             postprocessors=None,

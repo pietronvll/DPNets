@@ -19,7 +19,6 @@ def DPNets_P(
 def DPNets_S(in_cov: torch.Tensor, out_cov: torch.Tensor, cross_cov: torch.Tensor) -> torch.Tensor:
     return torch.linalg.matrix_norm(cross_cov, p='fro')**2 / (torch.linalg.matrix_norm(in_cov, p=2) * torch.linalg.matrix_norm(out_cov, p=2))
 
-
 def vn_metric_reg(cov: torch.Tensor, reg: float = 1, epsilon: float = 1e-6) -> float:
     # Metric regularization based on Von Neumann entropy
     vals = torch.linalg.eigvalsh(cov)

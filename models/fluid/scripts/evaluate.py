@@ -10,8 +10,8 @@ import argparse
 import pickle
 from jaxtyping import Key, Float, Array
 from koopnet.estimators import reduced_rank_regression, tikhonov_regression, predict, eig
-from koopnet.io import load_json
-from koopnet.typing import JsonObj
+from models.utils.io import load_json
+from koopnet.typing import JSONNamespace
 from models.fluid.utils.io import load_data, merge_channels
 from models.fluid.utils.nn import CNN
 from orbax.checkpoint import CheckpointManager, Checkpointer, PyTreeCheckpointHandler, CheckpointManagerOptions
@@ -19,7 +19,7 @@ from orbax.checkpoint import CheckpointManager, Checkpointer, PyTreeCheckpointHa
 precision = jax.lax.Precision.HIGHEST
 model_dir = Path(__file__).parent.parent
 
-def evaluate(eval_configs: JsonObj, run_name:str, channel: int = -1):
+def evaluate(eval_configs: JSONNamespace, run_name:str, channel: int = -1):
     ckpt_dir = model_dir / 'checkpoints' / run_name
     #Check if the checkpoint directory exists otherwise throw an error
     configs = get_wandb_run(run_name)
@@ -91,9 +91,9 @@ def compute_covs(features: Float[Array, 'n d'], lagtime: int = 1) -> tuple:
     cross_cov = jnp.matmul(X.T, Y, precision=precision)
     return cov, cross_cov
 
-def dump_json(obj: Union[JsonObj, dict], path: os.PathLike):
+def dump_json(obj: Union[JSONNamespace, dict], path: os.PathLike):
     with open(path, 'w') as f:
-        if type(obj) == JsonObj:
+        if type(obj) == JSONNamespace:
             obj = obj.to_dict()
         json.dump(obj, f, indent=4)
     logging.info(f'Dumped json to {path}')

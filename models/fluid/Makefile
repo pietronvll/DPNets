@@ -7,7 +7,7 @@ train:
 	@python -m models.fluid.scripts.train
 sync:
 	@cd ~/koopnet
-	@python -m models.fluid.scripts.sync_wandb
+	@python -m models.fluid.scripts.sync
 eval:
 	@cd ~/koopnet
 	@python -m models.fluid.scripts.evaluate $(run)

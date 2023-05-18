@@ -1,6 +1,6 @@
 import os
-from koopnet.typing import JsonObj
-from koopnet.io import load_json
+from koopnet.typing import JSONNamespace
+from models.utils.io import load_json
 import logging
 import torch
 from typing import Optional
@@ -17,7 +17,7 @@ def make_dataset(num_samples: int, seed: Optional[int] = None):
     dataset = TrajectoryDataset(1, trajectory)
     return dataset, torch.from_numpy(reference_data)
 
-def loop(configs: JsonObj, ckpt_path: os.PathLike):
+def loop(configs: JSONNamespace, ckpt_path: os.PathLike):
     #Data
     dataset, ref_data = make_dataset(configs.data.num_samples, seed=configs.data.seed)
     n_train = int(configs.data.train_split*len(dataset))

@@ -1,11 +1,11 @@
-from koopnet.typing import JsonObj
-from koopnet.io import load_json
+from koopnet.typing import JSONNamespace
+from models.utils.io import load_json
 import logging
 import os
 import schnetpack
 from tqdm import tqdm
 
-def dry_run(configs: JsonObj, db_path: os.PathLike):
+def dry_run(configs: JSONNamespace, db_path: os.PathLike):
     data_path = os.path.split(db_path)[0]
     cache_path = os.path.join(data_path, 'cache')
     nb_list_transform = schnetpack.transform.CachedNeighborList(cache_path, schnetpack.transform.MatScipyNeighborList(cutoff=configs.data.cutoff), keep_cache=True)
@@ -16,7 +16,7 @@ def dry_run(configs: JsonObj, db_path: os.PathLike):
     for _ in tqdm(dataloader, total=len(dataloader)):
         pass
 
-def check_data_exists(configs: JsonObj, model_path: os.PathLike): 
+def check_data_exists(configs: JSONNamespace, model_path: os.PathLike): 
     trajectory = configs.data.trajectory
     traj_name = os.path.split(trajectory)[-1].split('.')[0]
     data_path = os.path.join(model_path, 'data/'+traj_name+'.db')

@@ -1,4 +1,4 @@
-from koopnet.io import load_json
+from models.utils.io import load_json
 import os
 import logging
 

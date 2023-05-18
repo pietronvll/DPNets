@@ -1,6 +1,4 @@
-from typing import NamedTuple
 from types import SimpleNamespace
-from jaxtyping import Float, Complex, Array
 import json
 from json import JSONEncoder
 from copy import deepcopy
@@ -12,7 +10,7 @@ def parse_nested_namespaces(obj:dict) -> dict:
             _d[k] = parse_nested_namespaces(v.__dict__)
     return _d
 
-class JsonObj(SimpleNamespace):
+class JSONNamespace(SimpleNamespace):
     def to_json_str(self) -> str:
         return json.dumps(self, cls=NameSpaceEncoder)
     def keys(self):
@@ -29,6 +27,6 @@ class JsonObj(SimpleNamespace):
 #From https://gist.github.com/jdthorpe/313cafc6bdaedfbc7d8c32fcef799fbf
 class NameSpaceEncoder(JSONEncoder):
     def default(self, obj):
-        if isinstance(obj, JsonObj):
+        if isinstance(obj, JSONNamespace):
             return obj.__dict__
         return json.JSONEncoder.default(self, obj)

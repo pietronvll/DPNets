@@ -1,7 +1,7 @@
 import os
 import wandb
-from koopnet.io import load_json
-from koopnet.typing import JsonObj
+from models.utils.io import load_json
+from koopnet.typing import JSONNamespace
 from koopnet.feature_learning import reVAMP, VAMP_2
 from models.jax_gnn.utils.nets import GraphNet
 from models.jax_gnn.utils.io import trajectory_to_graphs_list, graph_batcher
@@ -13,7 +13,7 @@ import jax.numpy as jnp
 import jraph
 import logging
 
-def loop(configs: JsonObj):
+def loop(configs: JSONNamespace):
     graph_list = trajectory_to_graphs_list(configs.data.topology, configs.data.trajectory, configs.data.cutoff)
     key = jax.random.PRNGKey(configs.training.PRNG_seed)
     key, subkey = jax.random.split(key)

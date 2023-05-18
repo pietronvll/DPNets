@@ -1,38 +1,12 @@
-from types import SimpleNamespace
-from koopnet.typing import JsonObj
+import os
 import json
-import h5py
+from models.utils.typing import JSONNamespace
+
 import jax.numpy as jnp
 import jax
 
-def load_h5(path: str, backend: str = 'numpy') -> SimpleNamespace:
-    "A simple utility to parse h5 files to Python objects accessible via dot notation"
-    if backend == 'numpy':
-        import numpy as np
-        parse_fun = np.asarray
-    elif backend == 'jax':
-        import jax.numpy as jnp
-        parse_fun = jnp.asarray
-    elif backend == 'torch':
-        import torch
-        parse_fun = torch.as_tensor
-    else:
-        raise ValueError(f"Accepted backends are 'numpy', 'jax' and 'torch', but '{backend}' was provided instead")
-    def parse_h5(h5_file):
-        x = SimpleNamespace()
-        _ = [setattr(x, k, parse_h5(v) if isinstance(v, h5py.Group) else parse_fun(v)) for k, v in h5_file.items()]
-        return x
-    return parse_h5(h5py.File(path, 'r'))
-
-def load_json(path:str) -> JsonObj:
+def load_json(path:os.PathLike) -> JSONNamespace:
     "A simple utility to parse json files to Python objects accessible via dot notation"
     with open(path, "r") as json_file:
-        x = json.load(json_file, object_hook=lambda x: JsonObj(**x))
+        x = json.load(json_file, object_hook=lambda x: JSONNamespace(**x))
     return x
-
-def batch_iterator(num_samples:int, batch_size:int, shuffle:bool=False, key=None):
-    idxs = jnp.arange(num_samples)
-    if shuffle:
-        idxs = jax.random.permutation(key, idxs)
-    for i in range(num_samples // batch_size):
-        yield idxs[batch_size*i:batch_size*(i+1)]

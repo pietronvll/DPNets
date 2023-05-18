@@ -1,7 +1,7 @@
 from typing import Any
 import torch
 import pytorch_lightning as pl
-from koopnet.typing import JsonObj
+from koopnet.typing import JSONNamespace
 import wandb
 
 def random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:
@@ -62,7 +62,7 @@ def cca_loss(covs: torch.Tensor, cross_covs_1: torch.Tensor) -> torch.Tensor:
     return -1*cca.sum(-1)
 
 class KoopmanLin(pl.LightningModule):
-    def __init__(self, configs: JsonObj, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
+    def __init__(self, configs: JSONNamespace, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
         super().__init__()
         self.n_sensors = n_sensors
         self.configs = configs
@@ -147,7 +147,7 @@ class KoopmanLin(pl.LightningModule):
         return optimizer
 
 class KoopmanDiffConv(pl.LightningModule):
-    def __init__(self, configs: JsonObj, adj_mat: torch.Tensor, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
+    def __init__(self, configs: JSONNamespace, adj_mat: torch.Tensor, n_sensors: int, in_channels: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
         super().__init__()
         self.n_sensors = n_sensors
         self.configs = configs

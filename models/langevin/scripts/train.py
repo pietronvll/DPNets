@@ -11,8 +11,8 @@ import rich.progress
 from rich.console import Console
 from rich.text import Text
 from jaxtyping import Key, Float, Array
-from koopnet.io import load_json, batch_iterator
-from koopnet.typing import JsonObj
+from models.utils.io import load_json, batch_iterator
+from koopnet.typing import JSONNamespace
 from koopnet.estimators import reduced_rank_regression, tikhonov_regression, eig
 from models.langevin.utils.io import load_data, load_evd_ref_data
 from models.langevin.utils.nn import MLP
@@ -45,7 +45,7 @@ class AutoResettingIterator:
             return next(self.iterator)
 
 
-def loop(configs: JsonObj):
+def loop(configs: JSONNamespace):
     key = jax.random.PRNGKey(configs.seed)
     #Data loading
     ref_evd = load_evd_ref_data(model_dir)

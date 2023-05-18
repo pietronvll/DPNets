@@ -4,7 +4,7 @@ import os
 import shutil
 from warnings import warn
 from tqdm import tqdm
-from koopnet.io import load_json
+from models.utils.io import load_json
 
 def process_trajectory(topology: str, trajectory: str, cutoff: float, path: str):
     u = mda.Universe(topology, trajectory)
