@@ -403,3 +403,5 @@ wandb/
 
 # Checkpoints
 checkpoints/
+analysis/
+results/

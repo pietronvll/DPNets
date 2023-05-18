@@ -5,6 +5,15 @@ import rich.table
 import rich
 import wandb
 import shutil
+import matplotlib.pyplot as plt
+
+def set_rc(font_size:int = 11):
+    plt.rcParams.update({
+        'text.usetex': True,
+        'font.family': 'serif',
+        'font.serif': ['Times'],
+        'font.size': font_size,
+    })
 
 def rich_pbar(fields : Mapping[str, float] ) -> rich.progress.Progress:
     fstr = '[grey93]'

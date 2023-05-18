@@ -8,10 +8,10 @@ import json
 import jax.numpy as jnp
 import argparse
 import pickle
-from jaxtyping import Key, Float, Array
-from koopnet.estimators import reduced_rank_regression, tikhonov_regression, predict, eig
+from jaxtyping import Float, Array
+from kooplearn.jax.estimators import tikhonov_regression, predict, eig
 from models.utils.io import load_json
-from koopnet.typing import JSONNamespace
+from models.utils.typing import JSONNamespace
 from models.fluid.utils.io import load_data, merge_channels
 from models.fluid.utils.nn import CNN
 from orbax.checkpoint import CheckpointManager, Checkpointer, PyTreeCheckpointHandler, CheckpointManagerOptions
