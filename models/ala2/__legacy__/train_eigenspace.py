@@ -2,7 +2,7 @@ import os
 from types import SimpleNamespace
 from typing import Optional
 from models.utils.io import load_json
-from koopnet.feature_learning import eigenspace_loss
+from DPNets.feature_learning import eigenspace_loss
 import models.ala2.model
 from models.ala2.utils.typing import TrainingState
 from models.ala2.utils.io import load_ala2_dataset, lagged_dataset, save_model

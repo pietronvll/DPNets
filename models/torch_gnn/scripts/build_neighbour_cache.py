@@ -1,4 +1,4 @@
-from koopnet.typing import JSONNamespace
+from DPNets.typing import JSONNamespace
 from models.utils.io import load_json
 import logging
 import os

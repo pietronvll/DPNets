@@ -1,8 +1,8 @@
 .ONESHELL:
 train:
-	@cd ~/koopnet
+	@cd ~/DPNets
 	@python -m models.jax_gnn.scripts.train
 
 data:
-	@cd ~/koopnet
+	@cd ~/DPNets
 	@python -m models.jax_gnn.scripts.make_dataset

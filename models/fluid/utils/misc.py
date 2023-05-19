@@ -2,7 +2,7 @@ import jax
 import jax.numpy as jnp
 from jax.scipy.special import entr
 from jaxtyping import Array, Float, Scalar
-from koopnet.linalg import inv_sqrt
+from DPNets.linalg import inv_sqrt
 precision = jax.lax.Precision.HIGHEST
 
 def deep_proj_P(in_cov: Float[Array, "d d"], out_cov: Float[Array, "d d"], cross_cov: Float[Array, "d d"], eps: Scalar = 1e-6) -> Scalar:

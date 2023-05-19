@@ -1,7 +1,7 @@
 from typing import Any
 import torch
 import pytorch_lightning as pl
-from koopnet.typing import JSONNamespace
+from DPNets.typing import JSONNamespace
 import wandb
 
 def random_walk_filter(adj_mat: torch.Tensor) -> torch.Tensor:

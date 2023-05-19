@@ -1,7 +1,7 @@
 import optax
 from typing import Optional
 from jaxtyping import Float, Array
-from koopnet.typing import RealLinalgDecomposition
+from DPNets.typing import RealLinalgDecomposition
 from einops import einsum
 
 def koop_adj(cross_covariance: Float[Array, "d d"], fitted_estimator: RealLinalgDecomposition, rank: Optional[int] = None) -> Float[Array, "d d"]:

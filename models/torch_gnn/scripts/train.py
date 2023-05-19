@@ -1,4 +1,4 @@
-from koopnet.typing import JSONNamespace
+from DPNets.typing import JSONNamespace
 from models.utils.io import load_json
 from models.torch_gnn.utils.io import TimeLaggedSampler
 from models.torch_gnn.utils.nn import DeepGraphKernel, ContinuousTimeDeepGraphKernel

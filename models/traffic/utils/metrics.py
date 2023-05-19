@@ -2,7 +2,7 @@ from typing import Optional
 import torch
 from einops import einsum
 from kooplearn.torch.typing import RealLinalgDecomposition
-from koopnet.torch.DPL import linear_kernel_mean_embedding
+from DPNets.torch.DPL import linear_kernel_mean_embedding
 
 def batch_predict(model:torch.nn.Module, estimator: RealLinalgDecomposition, X_test: torch.Tensor, Y_train: torch.Tensor, phi_X_train: torch.Tensor, rank: Optional[int] = None) -> torch.Tensor:
     """Predicts the output of a batch of data.

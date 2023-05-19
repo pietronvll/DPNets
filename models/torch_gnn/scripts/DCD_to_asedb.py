@@ -4,7 +4,7 @@ import MDAnalysis as mda
 from tqdm import tqdm
 import os
 from models.utils.io import load_json
-from koopnet.typing import JSONNamespace
+from DPNets.typing import JSONNamespace
 import logging
 from schnetpack.data import ASEAtomsData
 

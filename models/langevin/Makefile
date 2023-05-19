@@ -1,4 +1,4 @@
 .ONESHELL:
 train:
-	@cd ~/koopnet
+	@cd ~/DPNets
 	@python -m models.langevin.scripts.train

@@ -12,8 +12,8 @@ from rich.console import Console
 from rich.text import Text
 from jaxtyping import Key, Float, Array
 from models.utils.io import load_json, batch_iterator
-from koopnet.typing import JSONNamespace
-from koopnet.estimators import reduced_rank_regression, tikhonov_regression, eig
+from DPNets.typing import JSONNamespace
+from DPNets.estimators import reduced_rank_regression, tikhonov_regression, eig
 from models.langevin.utils.io import load_data, load_evd_ref_data
 from models.langevin.utils.nn import MLP
 from models.langevin.utils.misc import deep_proj_P, metric_reg, fro_metric_reg

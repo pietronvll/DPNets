@@ -1,5 +1,5 @@
 #align(center, text(17pt)[
-  *Logbook for the `koopnet` experiments*
+  *Logbook for the `DPNets` experiments*
 ])
 #grid(
   columns: (1fr),

@@ -1,8 +1,8 @@
 .ONESHELL:
 train:
-	@cd ~/koopnet
+	@cd ~/DPNets
 	@python -m models.traffic.scripts.train
 
 data:
-	@cd ~/koopnet
+	@cd ~/DPNets
 	@python -m models.traffic.scripts.get_data

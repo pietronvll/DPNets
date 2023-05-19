@@ -3,7 +3,7 @@ import logging
 import os
 import torch
 from models.torch_gnn.utils.nn import DeepGraphKernel
-from koopnet.torch.DPL import linear_kernel_mean_embedding
+from DPNets.torch.DPL import linear_kernel_mean_embedding
 from models.torch_gnn.utils.io import TimeLaggedSampler
 from models.torch_gnn.scripts.train import check_data_exists
 from kooplearn.torch.typing import LinalgDecomposition

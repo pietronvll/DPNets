@@ -1,12 +1,12 @@
 from typing import Any
 import torch
-from koopnet.typing import JSONNamespace
-from koopnet.torch.DPL import DEEPP_loss, CCA_loss
+from DPNets.typing import JSONNamespace
+from DPNets.torch.DPL import DEEPP_loss, CCA_loss
 from deeptime.util.torch import MLP
 import pytorch_lightning as pl
 
 
-class KoopNet(pl.LightningModule):
+class DPNets(pl.LightningModule):
     def __init__(self, configs: JSONNamespace, data_dim:int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any], loss_fn: str = 'reVAMP'):
         super().__init__()     
         _latent_dims = configs.net.latent_dims

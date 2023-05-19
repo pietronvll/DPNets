@@ -1,5 +1,5 @@
 import os
-from koopnet.typing import JSONNamespace
+from DPNets.typing import JSONNamespace
 from models.utils.io import load_json
 import logging
 import torch
@@ -7,7 +7,7 @@ from typing import Optional
 from torch.utils.data import DataLoader, random_split
 from deeptime.data import sqrt_model
 from deeptime.util.data import TrajectoryDataset
-from models.sqrt.utils.nn import KoopNet
+from models.sqrt.utils.nn import DPNets
 import pytorch_lightning as pl
 
 
@@ -30,7 +30,7 @@ def loop(configs: JSONNamespace, ckpt_path: os.PathLike):
     optim_kwargs = {'lr': configs.training.learning_rate}
     #Model
     data_dim = dataset._data.shape[1]
-    model = KoopNet(configs, data_dim, optimizer, optim_kargs=optim_kwargs, loss_fn=configs.training.loss_fn)
+    model = DPNets(configs, data_dim, optimizer, optim_kargs=optim_kwargs, loss_fn=configs.training.loss_fn)
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity, tags=[configs.training.loss_fn])
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
     

@@ -1,10 +1,10 @@
 .ONESHELL:
 train:
-	@cd ~/koopnet
+	@cd ~/DPNets
 	@python -m models.ala2.scripts.train
 data:
-	@cd ~/koopnet
+	@cd ~/DPNets
 	@python -m models.ala2.scripts.get_dataset
 sync:
-	@cd ~/koopnet
+	@cd ~/DPNets
 	@python -m models.ala2.scripts.sync

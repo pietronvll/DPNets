@@ -1,9 +1,9 @@
 import schnetpack
-from koopnet.typing import JSONNamespace
+from DPNets.typing import JSONNamespace
 import torch
 from typing import Any
 import pytorch_lightning as pl
-from koopnet.torch.DPL import DEEPP_loss, CCA_loss, linear_kernel_mean_embedding
+from DPNets.torch.DPL import DEEPP_loss, CCA_loss, linear_kernel_mean_embedding
 
 class DeepGraphKernel(pl.LightningModule):
     def __init__(self, configs: JSONNamespace, n_atoms: int, optimizer: torch.optim.Optimizer, optim_kargs: dict[str, Any]):
