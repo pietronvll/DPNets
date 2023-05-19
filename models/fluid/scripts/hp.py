@@ -8,8 +8,9 @@ from sklearn.model_selection import ParameterGrid
 from kooplearn.jax.estimators import tikhonov_regression, predict
 from jaxtyping import Key, Float, Array
 from DPNets.jax.scores import DPNets_P, DPNets_S, fro_metric_reg, chapman_kolmogorov_reg
-from models.utils.jax import training_greeting, batch_iterator
+from models.utils.jax import batch_iterator
 from models.utils.io import load_json
+from tqdm import tqdm
 from models.utils.typing import JSONNamespace
 from models.fluid.utils.io import load_data, merge_channels
 from models.fluid.utils.nn import CNN
@@ -70,10 +71,11 @@ def loop(configs: JSONNamespace, optimizer: optax.GradientTransformation, metric
         #Epoch-wise loop
         batch = [dataset[idxs + i] for i in range(configs.max_lagtime + 1)]
         loss, train_metrics, state = step(state, batch, train=True)
+        train_metrics = {k[6:]: float(v) for k, v in train_metrics.items()}
         if jnp.isnan(loss).item():
             failed = True
-        train_metrics = {k[6:]: float(v) for k, v in train_metrics.items()}
-        break
+            break
+        
     
     hp_metrics = {'S': 0, 'P': 0, 'reg': 0, 'cond': 0, 'rank': 0}
     if configs.max_lagtime > 1:
