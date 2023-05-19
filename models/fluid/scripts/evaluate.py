@@ -30,7 +30,10 @@ def evaluate(eval_configs: JSONNamespace, run_name:str, channel: int = -1):
     mngr = CheckpointManager(ckpt_dir, Checkpointer(PyTreeCheckpointHandler()), options=options)
     ckpt = mngr.restore(mngr.latest_step())
     net = CNN(configs['num_features'])
-    params = ckpt['state']['params']['params_1'] #Loading only the parameters associated to the t = 0 steps
+    if 'state' in ckpt.keys():
+        params = ckpt['state']['params']['params_1'] #Loading only the parameters associated to the t = 0 steps
+    else:
+        params = ckpt['params']['params_1']
     results_dir = mk_results_dir(run_name)
     dump_json(configs, results_dir / 'train_configs.json')
     dump_json(eval_configs, results_dir / 'eval_configs.json')
