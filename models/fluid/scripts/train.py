@@ -15,7 +15,6 @@ from models.fluid.utils.nn import CNN
 from flax.training.train_state import TrainState
 from orbax.checkpoint import CheckpointManagerOptions
 
-jax.config.update("jax_debug_nans", True)
 precision = jax.lax.Precision.HIGHEST
 model_path = Path(__file__).parent.parent
 
