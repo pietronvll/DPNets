@@ -10,7 +10,6 @@ from jaxtyping import Key, Float, Array
 from DPNets.jax.scores import DPNets_P, DPNets_S, fro_metric_reg, chapman_kolmogorov_reg
 from models.utils.jax import batch_iterator
 from models.utils.io import load_json
-from tqdm import tqdm
 from models.utils.typing import JSONNamespace
 from models.fluid.utils.io import load_data, merge_channels
 from models.fluid.utils.nn import CNN
@@ -75,7 +74,6 @@ def loop(configs: JSONNamespace, optimizer: optax.GradientTransformation, metric
         if jnp.isnan(loss).item():
             failed = True
             break
-        
     
     hp_metrics = {'S': 0, 'P': 0, 'reg': 0, 'cond': 0, 'rank': 0}
     if configs.max_lagtime > 1:
@@ -123,7 +121,6 @@ def grid_search(hp_configs: JSONNamespace, configs: JSONNamespace, key: Key):
         failed, step, hp_metrics = loop(configs, optimizer, params['metric_reg'], key)
         if failed:
             print('Experiment failed')
-            continue
         params['optimizer'] = params['optimizer'].__name__
         results.append({'step': step, **params, **hp_metrics, 'failed': failed})
         df = pd.DataFrame(results)

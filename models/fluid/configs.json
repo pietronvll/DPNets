@@ -8,9 +8,9 @@
         "batch_size": 0,
         "shuffle": true,
         "log_every": 10,
-        "max_epochs": 10000
+        "max_epochs": 5000
     },
     "seed": 42,
-    "max_lagtime": 2,
+    "max_lagtime": 1,
     "subsample": 2
 }

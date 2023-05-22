@@ -1,7 +1,6 @@
 from pathlib import Path
 import pandas as pd
 import jax.numpy as jnp
-import numpy as np
 from jaxtyping import Float, Array
 
 def load_data(model_path: Path, split = 'train') -> tuple[Float[Array, 'n'], dict]:

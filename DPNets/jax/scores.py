@@ -14,6 +14,10 @@ def DPNets_P(in_cov: Float[Array, "d d"], out_cov: Float[Array, "d d"], cross_co
         inv_sqrt_out = spd_neg_pow(out_cov, exponent=-0.5, epsilon = epsilon)
         M = jnp.linalg.multi_dot([inv_sqrt_in, cross_cov, inv_sqrt_out])
         return jnp.linalg.norm(M, ord='fro')**2
+
+def DPNets_continuous_P(cov: Float[Array, "d d"], dCov: Float[Array, "d d"], epsilon: Scalar = 1e-6) -> Scalar:
+    estimator = jnp.matmul(spd_neg_pow(cov, epsilon = epsilon), dCov, precision=precision)
+    return jnp.trace(estimator)
     
 def DPNets_S(in_cov: Float[Array, "d d"], out_cov: Float[Array, "d d"], cross_cov: Float[Array, "d d"]) -> Scalar:
     return jnp.linalg.norm(cross_cov, ord='fro')**2/(jnp.linalg.norm(in_cov, ord=2)*jnp.linalg.norm(out_cov, ord=2))
