@@ -1,42 +1,48 @@
-import jax
 import jax.numpy as jnp
 import flax.linen as nn
 
+class PositionalEmbedding(nn.Module):
+    sequence_length: int
+    min_scale: float = 1.0
+    max_scale: float = 10000.0
+    @nn.compact
+    def __call__(self, x):
+        num_features = x.shape[-1]
+        pe = jnp.zeros((self.sequence_length, num_features))
+        positions = jnp.arange(0, self.sequence_length)[:, None]
+        scale_factor = -jnp.log(self.max_scale / self.min_scale) / (num_features // 2 - 1)
+        div_term = self.min_scale * jnp.exp(jnp.arange(0, num_features // 2) * scale_factor)
+        pe = pe.at[:, :num_features // 2].set(jnp.sin(positions * div_term))
+        pe = pe.at[:, num_features // 2: 2 * (num_features // 2)].set(jnp.cos(positions * div_term))
+        return pe[None, :, :] + x
 
-class TransformerBlock(nn.Module):
-    latent_dim: int
+class Block(nn.module):
     num_heads: int
+    qkv_dim: int
+    dropout_rate: float
     @nn.compact
-    def __call__(self, x):
+    def __call__(self, inputs, train: bool = True):
+        out_features = inputs.shape[-1]
+        x = nn.LayerNorm()(inputs)
+        x = nn.SelfAttention(self.num_heads, self.qkv_dim, deterministic=True)(x)
+        x = x + inputs
         x = nn.LayerNorm()(x)
-        x = nn.SelfAttention(num_heads=self.num_heads)(x)
-        x = nn.Dropout(0.1)(x)
-        x = nn.LayerNorm()(x)
-        x = nn.Dense(self.latent_dim)(x)
-        x = nn.Dropout(0.1)(x)
-        return x
-
-class PositionalEncoding(nn.Module):
-    @nn.compact
-    def __call__(self, x):
-        pos = jnp.arange(x.shape[1])
-        d_model = x.shape[-1]
-        angle_rates = 1 / jnp.power(10000, (2 * (pos//2)) / jnp.float32(d_model))
-        angle_rads = pos * angle_rates
-        sines = jnp.sin(angle_rads[:, 0::2])
-        cosines = jnp.cos(angle_rads[:, 1::2])
-        pos_encoding = jnp.concatenate([sines, cosines], axis=-1)
-        pos_encoding = pos_encoding[jnp.newaxis, ...]
-        return x + pos_encoding
+        x = nn.Dense(4*out_features)(x)
+        x = nn.gelu(x)
+        x = nn.Dense(out_features)(x)
+        x = nn.Dropout(self.dropout_rate, deterministic=not train)(x)
+        return x + inputs
 
 class Transformer(nn.Module):
-    latent_dim: int
     num_heads: int
-    num_transformer_blocks: int
+    qkv_dim: int
+    dropuot_rate: float
+    num_blocks: int
+    output_dim: int
     @nn.compact
-    def __call__(self, x):
-        x = PositionalEncoding()(x)
+    def __call__(self, x, train: bool = True):
+        x = PositionalEmbedding(sequence_length=x.shape[1])(x)
         for _ in range(self.num_transformer_blocks):
-            x = TransformerBlock(self.latent_dim, self.num_heads)(x)
-        return x
-    
+            x = Block(self.num_heads, self.qkv_dim, self.train, self.dropout_rate)(x, train=train)
+        x = nn.Dense(self.output_dim)(x)
+        return jnp.sum(x, axis=-2)
