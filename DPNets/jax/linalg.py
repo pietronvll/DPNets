@@ -9,7 +9,8 @@ def spd_neg_pow(M: Float[Array, "d d"], exponent: Scalar = -1.0, epsilon: Scalar
     """
     w, v = jnp.linalg.eigh(M)
     if strategy == 'trunc':
-        inv_w = jnp.where(w > epsilon, w**exponent, 0.0)
+        sanitized_w = jnp.where(w <= epsilon, 1.0, w)
+        inv_w = jnp.where(w > epsilon, sanitized_w**exponent, 0.0)
         v = jnp.where(w > epsilon, v, 0.0)
     elif strategy == 'tikhonov':
         inv_w = (w + epsilon)**exponent

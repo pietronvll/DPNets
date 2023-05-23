@@ -15,6 +15,15 @@ def set_rc(font_size:int = 11):
         'font.size': font_size,
     })
 
+def get_wandb_run(run_name:str, project_name:str, entity:str='csml'):
+    api = wandb.Api()
+    runs = [run for run in api.runs(entity + '/' + project_name)]
+    for run in runs:
+        if run.name == run_name:
+            return run.config
+    else:
+        raise ValueError(f'Run {run_name} not found')
+
 def rich_pbar(fields : Mapping[str, float] ) -> rich.progress.Progress:
     fstr = '[grey93]'
     for k in fields.keys():

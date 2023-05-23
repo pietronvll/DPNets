@@ -118,7 +118,7 @@ def loop(configs: JSONNamespace):
     pbar = rich_pbar(metrics_schema)
     training_greeting(run.name, net_table)
     #Progress bar
-    eval_error_log = None
+    eval_error_log = {'ref_evd': ref_evd}
     with pbar:
         training_task = pbar.add_task(description="Training", total = configs.training.max_epochs, **metrics_schema)
         
@@ -139,10 +139,10 @@ def loop(configs: JSONNamespace):
                     wandb.log(val_metrics, step = state.step)
                     evd = get_eigvals(covs_and_estimators)
                     evd['values_abserr'] = jnp.abs(evd['values'] - ref_evd['values'])
-                    if eval_error_log is None:
-                        eval_error_log = evd
-                    else:
-                        for k, v in evd.items():
+                    for k, v in evd.items():
+                        if k not in eval_error_log:
+                            eval_error_log[k] = v
+                        else:
                             eval_error_log[k] = jnp.vstack((eval_error_log[k], v))
                     #Checkpointing
                     ckpt = {'state': state, 'eigenvalues': eval_error_log}

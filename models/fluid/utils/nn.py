@@ -1,4 +1,5 @@
-from typing import Sequence
+from typing import Sequence, Any
+import jax.numpy as jnp
 import flax.linen as nn
 
 class MLP(nn.Module):
@@ -14,20 +15,21 @@ class MLP(nn.Module):
 class CNN(nn.Module):
   """A simple CNN model."""
   num_features: int
+  dtype: Any = jnp.float32
 
   @nn.compact
   def __call__(self, x):
-    x = nn.Conv(features=32, kernel_size=(3, 3), use_bias=False)(x)
+    x = nn.Conv(features=32, kernel_size=(3, 3), use_bias=False, dtype= self.dtype)(x)
     x = nn.relu(x)
     x = nn.avg_pool(x, window_shape=(2, 2), strides=(2, 2))
-    x = nn.Conv(features=64, kernel_size=(3, 3), use_bias=False)(x)
+    x = nn.Conv(features=64, kernel_size=(3, 3), use_bias=False, dtype= self.dtype)(x)
     x = nn.relu(x)
     x = nn.avg_pool(x, window_shape=(2, 2), strides=(2, 2))
-    x = nn.Conv(features=64, kernel_size=(3, 3), use_bias=False)(x)
+    x = nn.Conv(features=64, kernel_size=(3, 3), use_bias=False, dtype= self.dtype)(x)
     x = nn.relu(x)
     x = nn.avg_pool(x, window_shape=(2, 2), strides=(2, 2))
     x = x.reshape((x.shape[0], -1))  # flatten
-    x = nn.Dense(features=256)(x)
+    x = nn.Dense(features=256, dtype=self.dtype)(x)
     x = nn.relu(x)
-    x = nn.Dense(features=self.num_features)(x)
-    return x
+    x = nn.Dense(features=self.num_features, dtype = self.dtype)(x)
+    return jnp.float32(x)

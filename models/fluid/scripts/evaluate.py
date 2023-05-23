@@ -1,5 +1,4 @@
 import os
-import wandb
 from pathlib import Path
 from typing import Union
 import logging
@@ -11,23 +10,25 @@ import pickle
 from jaxtyping import Float, Array
 from kooplearn.jax.estimators import tikhonov_regression, predict, eig
 from models.utils.io import load_json
+from models.utils.misc import get_wandb_run
 from models.utils.typing import JSONNamespace
 from models.fluid.utils.io import load_data, merge_channels
 from models.fluid.utils.nn import CNN
-from orbax.checkpoint import CheckpointManager, Checkpointer, PyTreeCheckpointHandler, CheckpointManagerOptions
+from models.utils.jax import init_ckptmanager
+from orbax.checkpoint import CheckpointManagerOptions
 
 precision = jax.lax.Precision.HIGHEST
 model_dir = Path(__file__).parent.parent
 
 def evaluate(eval_configs: JSONNamespace, run_name:str, channel: int = -1):
-    ckpt_dir = model_dir / 'checkpoints' / run_name
+    ckpt_dir = model_dir / 'checkpoints'
     #Check if the checkpoint directory exists otherwise throw an error
-    configs = get_wandb_run(run_name)
+    configs = get_wandb_run(run_name, 'fluid-dynamics')
     if not ckpt_dir.exists():
         raise ValueError(f'Checkpoint directory {ckpt_dir} does not exist')
     #restore the checkpoint
     options = CheckpointManagerOptions(best_fn= lambda metrics : metrics['P'], best_mode='max')
-    mngr = CheckpointManager(ckpt_dir, Checkpointer(PyTreeCheckpointHandler()), options=options)
+    mngr = init_ckptmanager(run_name, ckpt_dir, options=options)
     ckpt = mngr.restore(mngr.latest_step())
     net = CNN(configs['num_features'])
     if 'state' in ckpt.keys():
@@ -74,15 +75,6 @@ def evaluate(eval_configs: JSONNamespace, run_name:str, channel: int = -1):
     with open(results_dir / 'results.pkl', 'wb') as f:
         pickle.dump(results, f)
     return results
-
-def get_wandb_run(run_name:str):
-    api = wandb.Api()
-    runs = [run for run in api.runs('csml/fluid-dynamics')]
-    for run in runs:
-        if run.name == run_name:
-            return run.config
-    else:
-        raise ValueError(f'Run {run_name} not found')
 
 def compute_covs(features: Float[Array, 'n d'], lagtime: int = 1) -> tuple:
     X = features[:-lagtime]

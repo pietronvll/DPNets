@@ -15,6 +15,7 @@ from models.fluid.utils.nn import CNN
 from flax.training.train_state import TrainState
 from orbax.checkpoint import CheckpointManagerOptions
 
+jax.config.update('jax_debug_nans', True)
 precision = jax.lax.Precision.HIGHEST
 model_path = Path(__file__).parent.parent
 
@@ -23,7 +24,7 @@ def loop(configs: JSONNamespace, key: Key):
     full_data = load_data(model_path)
     dataset, (mean, std) = merge_channels(full_data, split='train', subsample = configs.subsample)
     #Init model and optimizer
-    net = CNN(configs.num_features)
+    net = CNN(configs.num_features, dtype=jnp.float16)
     parameters = {}
     for i in range(configs.max_lagtime + 1):
         parameters[f'params_{i + 1}'] = net.init(key, dataset[0][None, ...])['params']
