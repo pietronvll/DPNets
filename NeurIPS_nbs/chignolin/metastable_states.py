@@ -2,10 +2,10 @@
 import logging
 import os
 import torch
-from models.torch_gnn.utils.nn import DeepGraphKernel
+from models.chignolin.utils.nn import DeepGraphKernel
 from DPNets.torch.DPL import linear_kernel_mean_embedding
-from models.torch_gnn.utils.io import TimeLaggedSampler
-from models.torch_gnn.scripts.train import check_data_exists
+from models.chignolin.utils.io import TimeLaggedSampler
+from models.chignolin.scripts.train import check_data_exists
 from kooplearn.torch.typing import LinalgDecomposition
 import schnetpack
 

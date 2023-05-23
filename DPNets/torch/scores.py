@@ -17,7 +17,7 @@ def DPNets_P(
         return torch.linalg.matrix_norm(M, ord='fro')**2
 
 def DPNets_S(in_cov: torch.Tensor, out_cov: torch.Tensor, cross_cov: torch.Tensor) -> torch.Tensor:
-    return torch.linalg.matrix_norm(cross_cov, p='fro')**2 / (torch.linalg.matrix_norm(in_cov, p=2) * torch.linalg.matrix_norm(out_cov, p=2))
+    return torch.linalg.matrix_norm(cross_cov, ord='fro')**2 / (torch.linalg.matrix_norm(in_cov, ord=2) * torch.linalg.matrix_norm(out_cov, ord=2))
 
 def DPNets_continuous_P(cov: torch.Tensor, dCov: torch.Tensor, epsilon=1e-6):
     estimator = torch.matmul(spd_neg_pow(cov, epsilon = epsilon), dCov)
@@ -31,8 +31,8 @@ def vn_metric_reg(cov: torch.Tensor, reg: float = 1, epsilon: float = 1e-6) -> f
 
 def fro_metric_reg(cov: torch.Tensor, reg: float = 1) -> float:
     # Metric regularization based on squared Frobenius norm
-    return reg * torch.linalg.matrix_norm(cov - torch.eye(cov.shape[0]), p='fro')**2
+    return reg * torch.linalg.matrix_norm(cov - torch.eye(cov.shape[0]), ord='fro')**2
 
 def chapman_kolmogorov_reg(cov_01: torch.Tensor, cov_12: torch.Tensor, cov_02: torch.Tensor, reg: float = 1) -> float:
     approx_cov_12 = torch.matmul(cov_01, cov_12)
-    return reg * torch.linalg.matrix_norm(approx_cov_12 - cov_02, p='fro')**2
+    return reg * torch.linalg.matrix_norm(approx_cov_12 - cov_02, ord='fro')**2

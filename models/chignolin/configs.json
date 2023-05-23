@@ -1,6 +1,6 @@
 {
     "wandb": {
-        "project_name": "SchNet_chignolin",
+        "project_name": "chignolin",
         "entity": "csml"
     },
     "network": {

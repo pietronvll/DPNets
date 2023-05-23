@@ -1,7 +1,7 @@
-from DPNets.typing import JSONNamespace
+from models.utils.typing import JSONNamespace
 from models.utils.io import load_json
-from models.torch_gnn.utils.io import TimeLaggedSampler
-from models.torch_gnn.utils.nn import DeepGraphKernel, ContinuousTimeDeepGraphKernel
+from models.chignolin.utils.io import TimeLaggedSampler
+from models.chignolin.utils.nn import DeepGraphKernel
 import pytorch_lightning as pl
 import os
 import logging
@@ -27,7 +27,7 @@ def loop(configs: JSONNamespace, db_path: os.PathLike, ckpt_path: os.PathLike):
     logger = pl.loggers.WandbLogger(project=configs.wandb.project_name, config=configs.to_dict(), entity=configs.wandb.entity)
     ckpt_path = os.path.join(ckpt_path, str(logger.experiment.name))
     ckpt_callback = pl.callbacks.ModelCheckpoint(
-        monitor='val/vamp2',
+        monitor='val/P',
         dirpath = ckpt_path,
         mode = 'max', 
         save_top_k = 5, 
