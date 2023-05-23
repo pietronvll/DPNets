@@ -31,7 +31,7 @@ def loop(configs: JSONNamespace, key: Key):
     tx = optax.adam(learning_rate=configs.lr)
     state = TrainState.create(apply_fn=net.apply, params=parameters, tx=tx)
     #Init WANDB
-    run = wandb.init(project=configs.project_name, config=configs.to_dict(), entity='csml')
+    run = wandb.init(project=configs.project_name, config=configs.to_dict(), entity=configs.entity)
     #Init checkpoint manager
     ckpt_dir = model_path / 'checkpoints'
     options = CheckpointManagerOptions(max_to_keep=5, best_fn= lambda m: float(m['P']), best_mode='max')

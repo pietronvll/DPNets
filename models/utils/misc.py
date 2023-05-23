@@ -15,7 +15,7 @@ def set_rc(font_size:int = 11):
         'font.size': font_size,
     })
 
-def get_wandb_run(run_name:str, project_name:str, entity:str='csml'):
+def get_wandb_run(run_name:str, project_name:str, entity:str):
     api = wandb.Api()
     runs = [run for run in api.runs(entity + '/' + project_name)]
     for run in runs:

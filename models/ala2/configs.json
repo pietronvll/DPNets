@@ -1,5 +1,6 @@
 {
     "project_name": "ala2",
+    "configs":"csml",
     "network": {
         "layer_widths": [64, 128, 64, 8]
     },

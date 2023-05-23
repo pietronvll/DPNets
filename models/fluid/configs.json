@@ -1,5 +1,6 @@
 {
     "project_name": "fluid-dynamics",
+    "entity": "csml",
     "num_features": 32,
     "lr": 1e-4,
     "metric_reg": 5,
