@@ -14,6 +14,7 @@ def load_and_scale(data_path:os.PathLike) -> np.ndarray:
     time_in_day = np.tile(time_ind, [1, num_nodes, 1]).transpose((2, 1, 0))
     data_list.append(time_in_day)
     data = np.concatenate(data_list, axis=-1)
+    data = data.astype(np.float32)
 
     #Scaling only the features and not the time
     data_mean = data.mean(axis=(0, 1))

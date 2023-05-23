@@ -15,7 +15,6 @@ from models.traffic.utils.nn import Transformer
 from flax.training.train_state import TrainState
 from orbax.checkpoint import CheckpointManagerOptions
 
-jax.config.update('jax_debug_nans', True)
 precision = jax.lax.Precision.HIGHEST
 model_path = Path(__file__).parent.parent
 
@@ -40,8 +39,8 @@ def loop(configs: JSONNamespace):
     params_keys = jax.random.split(params_key, num = configs.window)
     _x = dataset[0][None, ...]
     for i in range(configs.window):
-        parameters[f'params_{i + 1}'] = net.init(params_keys[i], _x, train=False)['params']
-    tx = optax.adam(learning_rate=configs.lr)
+        parameters[f'params_{i + 1}'] = net.init(params_keys[i], _x, False)['params']
+    tx = optax.adamw(learning_rate=configs.lr)
     state = TrainState.create(apply_fn=net.apply, params=parameters, tx=tx)
     #Init WANDB
     run = wandb.init(project=configs.project_name, config=configs.to_dict(), entity=configs.entity)
@@ -54,13 +53,13 @@ def loop(configs: JSONNamespace):
     @partial(jax.jit, static_argnums=(2,))
     def step(state: TrainState, batch: list[Float[Array, "W N D"]], train: bool = True) -> tuple[float, TrainState]:
         cov_normalization = jax.lax.rsqrt(float(batch[0].shape[0]))
-        dropout_rngs = jax.random.split(jax.random.fold_in(dropout_key, state.step), n = configs.window)   
+        dropout_rngs = jax.random.split(jax.random.fold_in(dropout_key, state.step), num = configs.window)   
         if train:
             split = 'train'
         else:
             split = 'val'
         def loss_fn(variables: dict):
-            phi = [cov_normalization*state.apply_fn({'params': variables[f'params_{i + 1}']}, batch[i], train = train, rngs={"dropout": dropout_rngs[i]}) for i in range(configs.window)]
+            phi = [cov_normalization*state.apply_fn({'params': variables[f'params_{i + 1}']}, batch[i], train, rngs={"dropout": dropout_rngs[i]}) for i in range(configs.window)]
             covs = [jnp.matmul(phi[i].T, phi[i], precision=precision) for i in range(configs.window)]
             cross_covs = [jnp.matmul(phi[i].T, phi[i + 1], precision=precision) for i in range(configs.window - 1)]
             P = DPNets_P(covs[0], covs[1], cross_covs[0])
@@ -85,7 +84,7 @@ def loop(configs: JSONNamespace):
     if configs.window > 2:
         metrics_schema['ck_reg'] = 0
     pbar = rich_pbar(metrics_schema)
-    net_structure = net.tabulate(key, dataset[0][None, ...])
+    net_structure = net.tabulate(main_key, dataset[0][None, ...], False)
     training_greeting(run.name, net_structure)
     batch_size = configs.training.batch_size if configs.training.batch_size > 0 else len(dataset) - configs.window - 1
     with pbar:
@@ -93,7 +92,7 @@ def loop(configs: JSONNamespace):
         epoch_task = pbar.add_task(description="Epoch", total = len(dataset)//batch_size, **metrics_schema)
         #Actual training loop
         for epoch in range(configs.training.epochs):
-            key, tr_key = jax.random.split(key)
+            main_key, tr_key = jax.random.split(main_key)
             train_sampler = batch_iterator(len(dataset) - configs.window - 1, batch_size, key=tr_key, shuffle=configs.training.shuffle)
             #Epoch-wise loop
             for batch_idxs in train_sampler:

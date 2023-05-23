@@ -5,6 +5,7 @@ class PositionalEmbedding(nn.Module):
     sequence_length: int
     min_scale: float = 1.0
     max_scale: float = 10000.0
+
     @nn.compact
     def __call__(self, x):
         num_features = x.shape[-1]
@@ -16,15 +17,16 @@ class PositionalEmbedding(nn.Module):
         pe = pe.at[:, num_features // 2: 2 * (num_features // 2)].set(jnp.cos(positions * div_term))
         return pe[None, :, :] + x
 
-class Block(nn.module):
+class Block(nn.Module):
     num_heads: int
     qkv_dim: int
     dropout_rate: float
+
     @nn.compact
-    def __call__(self, inputs, train: bool = True):
+    def __call__(self, inputs, train: bool):
         out_features = inputs.shape[-1]
         x = nn.LayerNorm()(inputs)
-        x = nn.SelfAttention(self.num_heads, self.qkv_dim, deterministic=True)(x)
+        x = nn.SelfAttention(self.num_heads, qkv_features = self.qkv_dim, deterministic=True)(x)
         x = x + inputs
         x = nn.LayerNorm()(x)
         x = nn.Dense(4*out_features)(x)
@@ -36,13 +38,14 @@ class Block(nn.module):
 class Transformer(nn.Module):
     num_heads: int
     qkv_dim: int
-    dropuot_rate: float
+    dropout_rate: float
     num_blocks: int
     output_dim: int
+
     @nn.compact
-    def __call__(self, x, train: bool = True):
+    def __call__(self, x, train: bool):
         x = PositionalEmbedding(sequence_length=x.shape[1])(x)
-        for _ in range(self.num_transformer_blocks):
-            x = Block(self.num_heads, self.qkv_dim, self.train, self.dropout_rate)(x, train=train)
+        for _ in range(self.num_blocks):
+            x = Block(self.num_heads, self.qkv_dim, self.dropout_rate)(x, train)
         x = nn.Dense(self.output_dim)(x)
         return jnp.sum(x, axis=-2)
