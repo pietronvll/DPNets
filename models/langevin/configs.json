@@ -1,7 +1,7 @@
 {
     "project_name": "generator-langevin",
     "mlp_layers": [32, 64, 128, 128, 64, 4],
-    "lr": 1e-3,
+    "lr": 1e-5,
     "metric_reg": 50,
     "validation": {
         "batch_size": 8192,
@@ -15,5 +15,5 @@
         "max_epochs": 500
     },
     "seed": 42,
-    "estimator_reg": 1e-5   
+    "estimator_reg": 1e-5
 }

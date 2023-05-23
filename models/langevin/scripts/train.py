@@ -1,6 +1,5 @@
-import pickle
 from pathlib import Path
-from typing import Mapping, Callable
+from typing import Callable
 import jax
 import jax.numpy as jnp
 import optax
@@ -114,14 +113,13 @@ def loop(configs: JSONNamespace):
 
     key, val_key = jax.random.split(key)
     val_sampler = AutoResettingIterator(batch_iterator, len(val_dataset), configs.validation.batch_size, key=val_key, shuffle=configs.validation.shuffle)   
-    metrics_schema = {'val/P': 0, 'val/reg': 0, 'val/vn_reg': 0} 
+    metrics_schema = {'P': 0, 'reg': 0, 'vn_reg': 0} 
     pbar = rich_pbar(metrics_schema)
     training_greeting(run.name, net_table)
     #Progress bar
     eval_error_log = {'ref_evd': ref_evd}
     with pbar:
         training_task = pbar.add_task(description="Training", total = configs.training.max_epochs, **metrics_schema)
-        
         #Actual training loop
         for epoch in range(configs.training.max_epochs):
             key, tr_key = jax.random.split(key)

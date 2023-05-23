@@ -4,13 +4,17 @@ import jax.numpy as jnp
 from jaxtyping import Float, Array
 
 def load_data(model_path: Path, split = 'train') -> tuple[Float[Array, 'n'], dict]:
-    data_file = model_path / 'data' / '100k.h5'
+    data_file = model_path / 'data' / '100k.h5'  
     with pd.HDFStore(data_file) as storedata:
-        data = jnp.asarray(storedata['data'].to_numpy())
+        data = storedata['data'].to_numpy()
         metadata = storedata.get_storer('data').attrs.metadata
-    train_idx = jnp.arange(0, 70000)
-    eval_idx = jnp.arange(70000, 80000)
-    test_idx = jnp.arange(80000, 100000)
+    data = jnp.asarray(data)
+    length = data.shape[0]
+    train_size = int(length*0.7)
+    eval_size = int(length*0.1)
+    train_idx = jnp.arange(0, train_size)
+    eval_idx = jnp.arange(train_size, train_size + eval_size)
+    test_idx = jnp.arange(train_size + eval_size, length)
     if split == 'train':
         return data[train_idx], metadata
     elif split == 'val':
